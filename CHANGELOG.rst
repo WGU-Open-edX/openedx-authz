@@ -55,6 +55,17 @@ Added
   be loaded together. Validation rejects unknown dependencies, dependency cycles, dependencies that
   do not support the dependent permission's scopes, visible permissions that depend on hidden
   ones, and roles that grant a permission without all of its dependencies.
+* Permission dependencies are stored in a new definition table, in migration
+  ``0015_authzpermissiondependency``, and rendered as one Casbin ``g2`` row each (ADR 0034).
+  ``load_authz_schema`` adds and removes these rows with the ``p`` rows, keeps existing rows that
+  match, leaves ``g2`` rows that no schema declares in place, and lists the ``g2`` changes in its
+  report.
+* The content library permissions now use schema version ``1.1`` and declare the dependencies that
+  ``authz.policy`` held before the static schema, so new installations get the library ``g2`` rows
+  again. Installations that loaded ``authz.policy`` keep their rows unchanged. A schema file outside
+  this package that redefines a content library permission must remove that definition, or declare
+  the same ``depends_on`` in a ``1.1`` file; otherwise ``load_authz_schema`` reports a conflicting
+  permission definition.
 * Added an optional ``hidden`` flag to permission categories and permissions in the authorization
   schema. Hidden permissions, and the permissions of hidden categories, are left out of the
   role and permission catalog, including each role's permission list, but keep their role grants
