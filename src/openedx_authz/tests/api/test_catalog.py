@@ -18,6 +18,7 @@ from openedx_authz.models.schema import (
     AuthzRoleDefinition,
     AuthzRolePermission,
 )
+from openedx_authz.tests.test_utils import role_ids_matched_ignoring_case
 
 
 class CatalogTestCase(TestCase):
@@ -390,6 +391,11 @@ class TestGetRoleCatalogEntry(CatalogTestCase):
 
         self.assertEqual(entry["permissions"], [])
         self.assertEqual(entry["scope_types"], ["course-v1"])
+
+    def test_other_spelling_of_the_id_is_not_found(self):
+        """An ID that the database matches ignoring case is not the role's ID."""
+        with role_ids_matched_ignoring_case(), self.assertRaises(RoleNotFoundError):
+            get_role_catalog_entry("EDITOR")
 
     def test_roles_left_out_of_the_catalog_are_not_found(self):
         """Roles the catalog leaves out raise ``RoleNotFoundError``.

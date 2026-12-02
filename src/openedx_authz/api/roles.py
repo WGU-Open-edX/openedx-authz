@@ -237,8 +237,13 @@ def assign_role_to_subject_in_scope(subject: SubjectData, role: RoleData, scope:
 
 
 def _ensure_active_custom_role(role: RoleData) -> None:
-    """Reject a custom role that has no definition or has been removed."""
-    if not AuthzRoleDefinition.objects.user_defined().active().filter(role_id=role.external_key).exists():
+    """Reject a custom role that has no definition or has been removed.
+
+    The database may match the ID ignoring case or accents (MySQL collation), while Casbin matches
+    it exactly, so the stored ID is compared again to reject a different spelling of it.
+    """
+    stored_ids = AuthzRoleDefinition.objects.user_defined().active().filter(role_id=role.external_key)
+    if role.external_key not in stored_ids.values_list("role_id", flat=True):
         raise CustomRoleNotFoundError(f"There is no custom role {role.external_key!r}.")
 
 

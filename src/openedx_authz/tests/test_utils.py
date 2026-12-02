@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from ddt import data, ddt, unpack
 from django.conf import settings
+from django.db.models import QuerySet
 from django.test import TestCase
 
 from openedx_authz.api.data import (
@@ -20,6 +21,7 @@ from openedx_authz.api.data import (
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.engine.renderer import PolicyRenderer
 from openedx_authz.engine.schema.pipeline import SchemaPipeline
+from openedx_authz.models.schema import AuthzRoleDefinitionQuerySet
 from openedx_authz.utils import get_waffle_flag_states
 
 FLAG_NAME = "authz.enable_course_authoring"
@@ -59,6 +61,24 @@ class AuthzEnforcerTestMixin:
             interval = settings.CASBIN_AUTO_LOAD_POLICY_INTERVAL
             if was_running and interval > 0:
                 enforcer.start_auto_load_policy(interval)
+
+
+@contextmanager
+def role_ids_matched_ignoring_case():
+    """Make role definition lookups by ``role_id`` ignore case, as MySQL's default collation does.
+
+    The tests run on SQLite, which compares the ID exactly, so code that relies on an exact match
+    would pass here and fail in production without this.
+    """
+
+    def filter_ignoring_case(queryset, *args, **kwargs):
+        """Filter like ``QuerySet.filter``, matching ``role_id`` without case."""
+        if "role_id" in kwargs:
+            kwargs["role_id__iexact"] = kwargs.pop("role_id")
+        return QuerySet.filter(queryset, *args, **kwargs)
+
+    with patch.object(AuthzRoleDefinitionQuerySet, "filter", filter_ignoring_case):
+        yield
 
 
 def seed_static_authorization_policies(target_enforcer) -> list[list[str]]:

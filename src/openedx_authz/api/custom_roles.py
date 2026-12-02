@@ -260,9 +260,13 @@ def _taken_role_ids() -> set[str]:
 
 
 def _get_active_custom_role(role_id: str) -> AuthzRoleDefinition:
-    """Return a custom role that has not been removed, or explain why there is none."""
+    """Return a custom role that has not been removed, or explain why there is none.
+
+    The database may match the ID ignoring case or accents (MySQL collation), while Casbin matches
+    it exactly, so a role found under a different spelling of its ID is treated as not found.
+    """
     role = AuthzRoleDefinition.objects.filter(role_id=role_id).first()
-    if role is None or role.removed_at is not None:
+    if role is None or role.role_id != role_id or role.removed_at is not None:
         raise CustomRoleNotFoundError(f"There is no custom role {role_id!r}.")
     if role.definition_kind != DefinitionKind.USER_DEFINED.value:
         raise StaticRoleError(f"Role {role_id!r} is a static role and is read-only.")

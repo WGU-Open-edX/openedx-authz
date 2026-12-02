@@ -116,7 +116,9 @@ def get_role_catalog_entry(role_id: str) -> dict:
     roles = AuthzRoleDefinition.objects.visible().filter(role_id=role_id)
     scope_types = roles.values_list("scopes", flat=True).first()
     role = None if scope_types is None else _roles_in_scope_types(roles, scope_types).first()
-    if role is None:
+    # The database may match the ID ignoring case or accents (MySQL collation), while Casbin
+    # matches it exactly, so a role found under a different spelling of its ID is not returned.
+    if role is None or role.role_id != role_id:
         raise RoleNotFoundError(f"There is no role {role_id!r}.")
     return _build_role_entry(role, scope_types)
 

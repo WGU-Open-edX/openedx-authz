@@ -49,6 +49,7 @@ from openedx_authz.tests.test_utils import (
     make_library_key,
     make_role_key,
     make_user_key,
+    role_ids_matched_ignoring_case,
 )
 
 VIEW_LIBRARY = "content_libraries.view_library"
@@ -59,6 +60,7 @@ HIDDEN_CATEGORY_PERMISSION = "courses.legacy_beta_tester_permissions"
 LIBRARY_SCOPE_TYPE = "lib"
 COURSE_SCOPE_TYPE = "course-v1"
 LIBRARY = make_library_key("lib:UnitTest:designer")
+CUSTOM_DESIGNER_VARIANT = "custom_DESIGNER"
 ALICE = make_user_key("alice")
 
 User = get_user_model()
@@ -497,7 +499,17 @@ class TestUpdateCustomRole(CustomRoleTestCase):
         with self.assertRaises(CustomRoleNotFoundError):
             update_custom_role(role.role_id, description="x")
 
+    def test_other_spelling_of_the_id_is_not_found(self):
+        """An ID that the database matches ignoring case is not the role's ID, so nothing changes."""
+        role = self.create_role()
 
+        with role_ids_matched_ignoring_case(), self.assertRaises(CustomRoleNotFoundError):
+            update_custom_role(CUSTOM_DESIGNER_VARIANT, description="x")
+
+        self.assertEqual(AuthzRoleDefinition.objects.get(pk=role.pk).description, "")
+
+
+@ddt
 class TestRemoveCustomRole(CustomRoleTestCase):
     """Removing a role keeps its ID reserved and removes everything that grants access."""
 
@@ -589,6 +601,18 @@ class TestRemoveCustomRole(CustomRoleTestCase):
         with self.assertRaises(CustomRoleNotFoundError):
             remove_custom_role(role.role_id)
 
+    @data(False, True)
+    def test_other_spelling_of_the_id_is_not_found(self, delete_assignments):
+        """An ID that the database matches ignoring case leaves the role and its assignment in place."""
+        role = self.create_role()
+        self.assign(role)
+
+        with role_ids_matched_ignoring_case(), self.assertRaises(CustomRoleNotFoundError):
+            remove_custom_role(CUSTOM_DESIGNER_VARIANT, delete_assignments=delete_assignments)
+
+        self.assertIsNone(AuthzRoleDefinition.objects.get(pk=role.pk).removed_at)
+        self.assertTrue(self.is_allowed(VIEW_LIBRARY))
+
     def test_failure_during_removal_rolls_everything_back(self):
         """A failure after the assignment and one grant are deleted restores every row and sends no event."""
         role = self.create_role(permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
@@ -654,6 +678,19 @@ class TestAssignCustomRole(CustomRoleTestCase):
             )
 
         self.assertFalse(CasbinRule.objects.filter(ptype="g", v1=make_role_key("custom_missing")).exists())
+
+    def test_other_spelling_of_the_id_cannot_be_assigned(self):
+        """An ID that the database matches ignoring case is rejected, so no assignment is left without a role."""
+        self.create_role()
+
+        with role_ids_matched_ignoring_case(), self.assertRaises(CustomRoleNotFoundError):
+            assign_role_to_subject_in_scope(
+                SubjectData(namespaced_key=ALICE),
+                RoleData(external_key=CUSTOM_DESIGNER_VARIANT),
+                ScopeData(namespaced_key=LIBRARY),
+            )
+
+        self.assertFalse(CasbinRule.objects.filter(ptype="g", v1=make_role_key(CUSTOM_DESIGNER_VARIANT)).exists())
 
     def test_custom_role_assignment_takes_the_policy_write_lock(self):
         """Assigning a custom role holds the same lock as removing it."""
