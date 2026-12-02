@@ -118,6 +118,12 @@ role.
 * The display name is unique among the roles that have not been removed, static and custom,
   ignoring case. For static roles, the stored name is compared, not its translation. A taken name
   returns 409. The name cannot be changed after creation.
+* The name is stored in Unicode NFC form without surrounding whitespace, so a name typed with
+  composed or decomposed accents is the same name. A name made only of invisible characters, such
+  as a zero-width space, is blank. A zero-width space (U+200B), word joiner (U+2060) or U+FEFF
+  anywhere in the name is rejected, because it would let two names that look the same both be
+  stored. The joiners U+200C and U+200D are allowed, since emoji and some languages, such as
+  Persian, need them to write a word correctly.
 * This name check is separate from role IDs, which cannot collide because of the ``custom_``
   prefix (`ADR 0035`_). The name of a removed role can be used again, and the new role gets a new
   ID.
@@ -247,6 +253,45 @@ Response codes
   roles of the role's resource type.
 * 404: the role does not exist or was removed.
 * 409: the display name is taken, or the role has assignments and ``assignments`` was not given.
+
+Addendum: Check a name before creating the role
+================================================
+
+**2026-11-27**
+
+The create wizard asks for the name on its first step and sends ``POST /api/authz/v1/roles/`` on
+its last one, so a taken name was only reported after the administrator had picked the
+permissions. A separate endpoint lets the wizard check the name when it leaves the first step.
+
+.. code:: ts
+
+   // POST /api/authz/v1/roles/validate-name/
+   // Request
+   {
+       display_name: string
+   }
+
+   // Response, always 200
+   {
+       display_name: string              // as sent
+       available: boolean
+       reason: "taken" | "invalid" | null
+       message: string | null
+   }
+
+* The name is checked as create checks it (section 5): blank names, names with a zero-width space
+  and names over 255 characters are ``invalid``, and a name used by a role that has not been
+  removed is ``taken``.
+* Only staff and superusers can call it, as for create.
+* An unavailable name is an answer, not an error, so the response is 200. A request without
+  ``display_name``, or with null or a value that is not a string, such as a number or a list,
+  returns 400. Create rejects the same values, so a number is never turned into a name.
+* The answer is not a reservation. Another role can take the name before the create request,
+  which still returns 409, so clients must keep handling it.
+
+The list endpoint's ``search`` was not used for this check. It matches part of the translated name
+in the requested scope types and needs only the permission to list roles, while the name rule
+compares the whole stored name across every resource type.
 
 Consequences
 ************

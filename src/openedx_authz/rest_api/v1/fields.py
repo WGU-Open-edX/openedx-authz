@@ -27,6 +27,20 @@ class CaseSensitiveCommaSeparatedListField(serializers.CharField):
         return ",".join(value)
 
 
+class StrictCharField(serializers.CharField):
+    """Serializer for a string that rejects other JSON types instead of converting them.
+
+    DRF's ``CharField`` turns numbers into strings, so ``123`` would be accepted as ``"123"``.
+    Fields whose value is returned or stored as sent need the client's own string.
+    """
+
+    def to_internal_value(self, data):
+        """Reject a value that is not a string, then apply the usual ``CharField`` rules."""
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
 class LowercaseCharField(serializers.CharField):
     """Serializer for a lowercase string."""
 

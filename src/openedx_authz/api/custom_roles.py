@@ -35,10 +35,18 @@ __all__ = [
     "create_custom_role",
     "remove_custom_role",
     "update_custom_role",
+    "validate_custom_role_name",
 ]
 
 FALLBACK_ROLE_SLUG = "role"
 DISPLAY_NAME_MAX_LENGTH = AuthzRoleDefinition._meta.get_field("display_name").max_length
+# Control, format and separator characters draw nothing on their own, so a name made only of them
+# looks blank even though ``str.strip`` keeps some of them, such as U+200B.
+INVISIBLE_CHARACTER_CATEGORIES = frozenset({"Cc", "Cf", "Zs", "Zl", "Zp"})
+# Zero-width characters that no language needs to write a name. They would let two names that
+# look the same both be stored. ZWJ and ZWNJ are not listed because emoji and some languages,
+# such as Persian, need them to write a word correctly.
+ZERO_WIDTH_CHARACTERS = frozenset({"\u200b", "\u2060", "\ufeff"})
 
 
 def slugify_role_name(display_name: str) -> str:
@@ -106,11 +114,9 @@ def create_custom_role(
             or the permissions are empty, unknown, hidden or do not support the scope type.
         CustomRoleNameTakenError: If another role that has not been removed uses the name.
     """
-    _validate_text("display name", display_name)
     _validate_text("description", description)
     _validate_text("scope type", scope_type)
-    display_name = display_name.strip()
-    _validate_display_name(display_name)
+    display_name = _clean_display_name(display_name)
     with _writing_custom_roles() as policy_store:
         _check_display_name_is_free(display_name)
         resolved = _resolve_permissions(permissions, [scope_type])
@@ -123,6 +129,28 @@ def create_custom_role(
         )
         _add_grants(policy_store, role, resolved)
     return role
+
+
+def validate_custom_role_name(display_name: str) -> str:
+    """Check that a new custom role could use a display name, without creating anything.
+
+    Lets a client report a bad name before it collects the rest of the role. The check runs
+    outside the custom role lock, so another role can still take the name before the role is
+    created; ``create_custom_role`` checks it again.
+
+    Args:
+        display_name (str): The name as the administrator entered it.
+
+    Returns:
+        str: The name as it would be stored, without surrounding whitespace.
+
+    Raises:
+        InvalidCustomRoleError: If the name is not a string, is blank or is too long.
+        CustomRoleNameTakenError: If another role that has not been removed uses the name.
+    """
+    display_name = _clean_display_name(display_name)
+    _check_display_name_is_free(display_name)
+    return display_name
 
 
 def update_custom_role(
@@ -236,10 +264,24 @@ def _validate_permission_ids(permission_ids: object) -> None:
         raise InvalidCustomRoleError("The permissions must be a list of permission ID strings.")
 
 
+def _clean_display_name(display_name: object) -> str:
+    """Return the display name in NFC form without surrounding whitespace, if it is a valid name.
+
+    NFC makes a name typed with composed or decomposed accents the same stored name, so the
+    uniqueness check compares what the administrator sees.
+    """
+    _validate_text("display name", display_name)
+    display_name = unicodedata.normalize("NFC", display_name).strip()
+    _validate_display_name(display_name)
+    return display_name
+
+
 def _validate_display_name(display_name: str) -> None:
-    """Reject a display name that is blank or longer than its column."""
-    if not display_name:
+    """Reject a display name that is blank, has zero-width characters or is longer than its column."""
+    if all(unicodedata.category(character) in INVISIBLE_CHARACTER_CATEGORIES for character in display_name):
         raise InvalidCustomRoleError("The display name cannot be blank.")
+    if ZERO_WIDTH_CHARACTERS.intersection(display_name):
+        raise InvalidCustomRoleError("The display name cannot contain zero-width spaces.")
     if len(display_name) > DISPLAY_NAME_MAX_LENGTH:
         raise InvalidCustomRoleError(f"The display name cannot be longer than {DISPLAY_NAME_MAX_LENGTH} characters.")
 
