@@ -59,7 +59,7 @@ Validation rejects:
 * a dependency whose scope namespaces do not include every scope namespace of the dependent permission; and
 * a role whose resolved permissions, after role extensions are applied, include a permission but not all of its direct and indirect dependencies.
 
-The last rule means a role always lists every permission it grants, and a ``remove_permissions`` extension cannot remove a dependency that another permission on the role still needs. It applies to roles and role extensions in every file, regardless of the ``schema_version`` the file declares.
+The last rule means a role always lists every permission it grants, and a ``remove_permissions`` extension cannot remove a dependency that another permission on the role still needs. It applies to roles and role extensions in every file, regardless of the ``schema_version`` the file declares. Because of this, ``1.0`` files keep their format, but they are not guaranteed to stay valid: adding ``depends_on`` to a permission can make a ``1.0`` role that grants it without its dependencies fail validation. Once the schema is part of a stable release, a change that makes previously valid files fail validation requires a major version bump.
 
 4. Casbin representation
 ========================
