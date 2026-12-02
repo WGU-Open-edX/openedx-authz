@@ -14,6 +14,7 @@ from openedx_authz.models.schema import (
     AuthzCategorySource,
     AuthzPermissionCategory,
     AuthzPermissionDefinition,
+    AuthzPermissionDependency,
     AuthzPermissionSource,
     AuthzRoleDefinition,
     AuthzRolePermission,
@@ -101,6 +102,48 @@ class TestPermissionWithIdentifiers:
         found = AuthzPermissionDefinition.objects.with_identifiers(["courses.view_course", "courses.view_course"])
 
         assert list(found) == [view_course]
+
+
+class TestPermissionDependencyMap:
+    """``dependency_map`` maps each stored permission ID to its direct dependency IDs."""
+
+    def test_maps_each_permission_to_its_direct_dependencies(self):
+        """Every stored dependency is listed under its permission, and indirect ones are not added."""
+        view_course = _permission("courses", "view_course")
+        edit_course = _permission("courses", "edit_course")
+        publish_course = _permission("courses", "publish_course")
+        manage_team = _permission("common", "manage_team")
+        for permission, depends_on in (
+            (edit_course, view_course),
+            (publish_course, edit_course),
+            (publish_course, manage_team),
+        ):
+            AuthzPermissionDependency.objects.create(permission=permission, depends_on=depends_on)
+
+        dependency_map = AuthzPermissionDependency.objects.dependency_map()
+
+        assert {permission_id: sorted(ids) for permission_id, ids in dependency_map.items()} == {
+            "courses.edit_course": ["courses.view_course"],
+            "courses.publish_course": ["common.manage_team", "courses.edit_course"],
+        }
+
+    def test_related_managers_return_the_full_map(self):
+        """A related manager of a permission still returns every stored dependency."""
+        view_course = _permission("courses", "view_course")
+        edit_course = _permission("courses", "edit_course")
+        publish_course = _permission("courses", "publish_course")
+        AuthzPermissionDependency.objects.create(permission=edit_course, depends_on=view_course)
+        AuthzPermissionDependency.objects.create(permission=publish_course, depends_on=edit_course)
+        full_map = AuthzPermissionDependency.objects.dependency_map()
+
+        assert publish_course.dependencies.dependency_map() == full_map
+        assert view_course.dependents.dependency_map() == full_map
+
+    def test_empty_without_stored_dependencies(self):
+        """Permissions that depend on nothing are not keys."""
+        _permission("courses", "view_course")
+
+        assert not AuthzPermissionDependency.objects.dependency_map()
 
 
 class TestRoleGrantsInScopeTypes:

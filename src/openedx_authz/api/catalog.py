@@ -6,9 +6,11 @@ rendered from, using a constant number of queries (see ADR 0028).
 
 from openedx_authz.api.exceptions import RoleNotFoundError
 from openedx_authz.constants import DefinitionKind
+from openedx_authz.engine.schema.dependencies import all_dependencies
 from openedx_authz.models.schema import (
     AuthzPermissionCategory,
     AuthzPermissionDefinition,
+    AuthzPermissionDependency,
     AuthzRoleDefinition,
     AuthzRoleDefinitionQuerySet,
 )
@@ -17,11 +19,16 @@ __all__ = ["get_permission_catalog", "get_category_catalog", "get_role_catalog",
 
 
 def get_permission_catalog(scope_types: list[str]) -> list[AuthzPermissionDefinition]:
-    """Return the permissions that can be granted in any of the scope types.
+    """Return the permissions that can be granted in any of the scope types, with their dependencies.
 
     A permission qualifies when any of the scope types is among its supported ``scopes`` and it is
     visible: neither the permission nor its category is hidden. Each permission is loaded with its
-    category.
+    category and gets two attributes listing complete permission IDs, both sorted (ADR 0034, ADR 0036):
+
+    - ``depends_on``: its direct dependencies.
+    - ``all_depends_on``: its direct and indirect dependencies.
+
+    Dependencies are resolved over every stored dependency, regardless of scope type or visibility.
 
     Args:
         scope_types (list[str]): The scope types (e.g., ['course-v1', 'lib']).
@@ -29,12 +36,17 @@ def get_permission_catalog(scope_types: list[str]) -> list[AuthzPermissionDefini
     Returns:
         list[AuthzPermissionDefinition]: The matching permissions, ordered by namespace and name
     """
-    return list(
+    permissions = list(
         AuthzPermissionDefinition.objects.visible()
         .supporting_scope_types(scope_types)
         .select_related("category")
         .order_by("namespace", "name")
     )
+    dependency_map = AuthzPermissionDependency.objects.dependency_map()
+    for permission in permissions:
+        permission.depends_on = sorted(dependency_map.get(permission.identifier, ()))
+        permission.all_depends_on = sorted(all_dependencies((permission.identifier,), dependency_map))
+    return permissions
 
 
 def get_category_catalog(permissions: list[AuthzPermissionDefinition]) -> list[AuthzPermissionCategory]:
