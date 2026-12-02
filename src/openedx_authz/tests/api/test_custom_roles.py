@@ -37,7 +37,12 @@ from openedx_authz.engine.policy import PolicyRow, PolicyStore
 from openedx_authz.engine.schema.pipeline import SchemaPipeline
 from openedx_authz.models.core import ExtendedCasbinRule
 from openedx_authz.models.engine import PolicyCacheControl
-from openedx_authz.models.schema import AuthzPermissionDefinition, AuthzRoleDefinition, AuthzRolePermission
+from openedx_authz.models.schema import (
+    AuthzPermissionCategory,
+    AuthzPermissionDefinition,
+    AuthzRoleDefinition,
+    AuthzRolePermission,
+)
 from openedx_authz.tests.test_utils import (
     AuthzEnforcerTestMixin,
     make_action_key,
@@ -153,6 +158,15 @@ class CustomRoleTestCase(AuthzEnforcerTestMixin, TestCase):
     def stored_policy_rows(role_id: str) -> QuerySet:
         """The ``p`` rows stored in the database for a role."""
         return CasbinRule.objects.filter(ptype="p", v0=make_role_key(role_id))
+
+    @staticmethod
+    def hide_permission(permission: str, *, whole_category: bool) -> None:
+        """Hide the stored permission, or the whole category it belongs to, as a schema change would."""
+        definitions = AuthzPermissionDefinition.objects.with_identifiers([permission])
+        if whole_category:
+            AuthzPermissionCategory.objects.filter(permissions__in=definitions).update(hidden=True)
+        else:
+            definitions.update(hidden=True)
 
 
 @ddt
@@ -410,6 +424,44 @@ class TestUpdateCustomRole(CustomRoleTestCase):
             list(AuthzRolePermission.objects.filter(role=role).values_list("permission__name", flat=True)),
             ["view_course"],
         )
+
+    @data(False, True)
+    def test_permission_hidden_after_granting_is_kept(self, whole_category):
+        """Replacing the permissions keeps a grant hidden after the role got it and drops the visible ones left out.
+
+        The hidden permission is in a different category from the others, so hiding its category
+        leaves them visible. None of the permissions depend on another, so each check reflects
+        only its own grant.
+        """
+        role = self.create_role(permissions=[VIEW_LIBRARY_TEAM, EDIT_LIBRARY_CONTENT])
+        self.assign(role)
+        self.hide_permission(VIEW_LIBRARY_TEAM, whole_category=whole_category)
+
+        update_custom_role(role.role_id, permissions=[VIEW_LIBRARY])
+
+        self.assertTrue(self.is_allowed(VIEW_LIBRARY_TEAM))
+        self.assertTrue(self.is_allowed(VIEW_LIBRARY))
+        self.assertFalse(self.is_allowed(EDIT_LIBRARY_CONTENT))
+        self.assertCountEqual(
+            AuthzRolePermission.objects.filter(role=role).values_list("permission__name", flat=True),
+            ["view_library_team", "view_library"],
+        )
+        self.assertCountEqual(
+            self.stored_policy_rows(role.role_id).values_list("v1", flat=True),
+            [make_action_key(VIEW_LIBRARY_TEAM), make_action_key(VIEW_LIBRARY)],
+        )
+
+    def test_permission_hidden_after_granting_cannot_be_sent(self):
+        """Sending a hidden permission is rejected even when the role already grants it, and nothing changes."""
+        role = self.create_role(permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+        self.hide_permission(EDIT_LIBRARY_CONTENT, whole_category=False)
+        policy_before = self.enforcer.get_policy()
+
+        with self.assertRaisesRegex(InvalidCustomRoleError, EDIT_LIBRARY_CONTENT):
+            update_custom_role(role.role_id, permissions=[EDIT_LIBRARY_CONTENT])
+
+        self.assertEqual(self.enforcer.get_policy(), policy_before)
+        self.assertEqual(AuthzRolePermission.objects.filter(role=role).count(), 2)
 
     def test_description_that_is_not_a_string_is_rejected(self):
         """A non-string description raises instead of reaching the database, and the role keeps its description."""

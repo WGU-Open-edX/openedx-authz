@@ -227,8 +227,10 @@ Returns 200 with the role object.
 PATCH /api/authz/v1/roles/<role_id>/
 ====================================
 
-Accepts any of ``description`` and ``permissions``. ``permissions`` replaces the full list. A
-request that includes ``display_name`` returns 400. Returns 200 with the role object.
+Accepts any of ``description`` and ``permissions``. ``permissions`` replaces the visible
+permissions. Permissions that were hidden after the role granted them are kept, because clients
+cannot see or send them and hiding must not change permission checks (`ADR 0038`_). A request that
+includes ``display_name`` returns 400. Returns 200 with the role object.
 
 DELETE /api/authz/v1/roles/<role_id>/
 =====================================
@@ -309,4 +311,5 @@ References
 .. _ADR 0028: 0028-api-contract-for-role-catalog.rst
 .. _ADR 0034: 0034-permission-dependencies-in-authorization-schema.rst
 .. _ADR 0035: 0035-custom-role-persistence.rst
+.. _ADR 0038: 0038-hidden-permission-categories-and-permissions.rst
 .. _Issue #469: https://github.com/openedx/openedx-authz/issues/469

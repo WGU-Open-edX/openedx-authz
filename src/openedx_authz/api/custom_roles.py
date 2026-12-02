@@ -135,13 +135,14 @@ def update_custom_role(
 
     The role ID, name and scope type stay as they were. Permissions that are added or dropped
     reach every holder of the role right away. Any edit, including a permissions-only one, sets
-    the role's ``updated_at``.
+    the role's ``updated_at``. Permissions hidden after the role granted them stay granted, since
+    clients cannot see or send them (ADR 0038).
 
     Args:
         role_id (str): The ID of the custom role.
         description (str | None): The new description, or ``None`` to keep the current one.
-        permissions (Sequence[str] | None): The complete new list of permission IDs, or ``None``
-            to keep the current ones.
+        permissions (Sequence[str] | None): The complete new list of visible permission IDs, or
+            ``None`` to keep the current ones.
 
     Returns:
         AuthzRoleDefinition: The updated role.
@@ -306,8 +307,16 @@ def _resolve_permissions(permission_ids: Sequence[str], scope_types: Sequence[st
 def _replace_grants(
     policy_store: PolicyStore, role: AuthzRoleDefinition, permissions: Sequence[AuthzPermissionDefinition]
 ) -> None:
-    """Make the role grant exactly the given permissions, changing only what differs."""
-    current = list(role.role_permissions.select_related("permission"))
+    """Make the role's visible grants match the given permissions, changing only what differs.
+
+    Grants of hidden permissions are kept. Clients cannot see or send hidden permissions, so the
+    new list never names them, and hiding must not change permission checks (ADR 0038).
+    """
+    current = list(
+        role.role_permissions.filter(permission__in=AuthzPermissionDefinition.objects.visible()).select_related(
+            "permission"
+        )
+    )
     wanted = {permission.pk for permission in permissions}
     granted = {grant.permission_id for grant in current}
     _remove_grants(policy_store, role, [grant for grant in current if grant.permission_id not in wanted])
