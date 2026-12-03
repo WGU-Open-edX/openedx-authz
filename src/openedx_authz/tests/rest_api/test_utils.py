@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from ddt import data, ddt, unpack
 from django.test import TestCase
 
-from openedx_authz.api.data import DefinitionKind
+from openedx_authz.constants import DefinitionKind
 from openedx_authz.rest_api.data import AssignmentSortField, RoleSortField, SortOrder
 from openedx_authz.rest_api.utils import filter_roles, sort_assignments, sort_roles
 

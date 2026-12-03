@@ -21,7 +21,6 @@ from rest_framework.response import Response
 from openedx_authz import api
 from openedx_authz.api.data import (
     CourseOverviewData,
-    DefinitionKind,
     OrgContentLibraryGlobData,
     OrgCourseOverviewGlobData,
     PlatformContentLibraryGlobData,
@@ -46,6 +45,7 @@ from openedx_authz.authz import (
     VIEW_LIBRARY,
     VIEW_LIBRARY_TEAM,
 )
+from openedx_authz.constants import DefinitionKind
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.models.schema import (
     AuthzPermissionCategory,

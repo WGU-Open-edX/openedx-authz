@@ -20,7 +20,7 @@ from openedx_authz.authz import (
     MANAGE_LIBRARY_TEAM,
     VIEW_LIBRARY_TEAM,
 )
-from openedx_authz.constants.schema import DefinitionKind
+from openedx_authz.constants import DefinitionKind
 from openedx_authz.data import (
     AUTHZ_POLICY_ATTRIBUTES_SEPARATOR,
     ActionData,

@@ -9,8 +9,8 @@ from openedx_authz.api.catalog import (
     get_role_catalog,
     get_role_catalog_entry,
 )
-from openedx_authz.api.data import DefinitionKind
 from openedx_authz.api.exceptions import RoleNotFoundError
+from openedx_authz.constants import DefinitionKind
 from openedx_authz.models.schema import (
     AuthzPermissionCategory,
     AuthzPermissionDefinition,

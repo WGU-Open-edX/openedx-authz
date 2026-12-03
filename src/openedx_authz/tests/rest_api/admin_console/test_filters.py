@@ -7,7 +7,7 @@ from django.test import TestCase
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
-from openedx_authz.api.data import DefinitionKind
+from openedx_authz.constants import DefinitionKind
 from openedx_authz.rest_api.v1.admin_console.filters import RoleOrderingFilter, RoleSearchFilter
 from openedx_authz.rest_api.v1.serializers import ListRolesQuerySerializer
 

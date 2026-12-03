@@ -4,7 +4,8 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from openedx_authz import api
-from openedx_authz.api.data import GLOBAL_SCOPE_WILDCARD, DefinitionKind
+from openedx_authz.api.data import GLOBAL_SCOPE_WILDCARD
+from openedx_authz.constants import DefinitionKind
 from openedx_authz.rest_api.data import (
     RoleNameUnavailableReason,
     RoleRemovalAssignmentsAction,
