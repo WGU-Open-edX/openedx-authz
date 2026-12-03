@@ -5,12 +5,15 @@ including filtered loading, scope-based loading, and lifecycle management
 that would be used in production environments.
 """
 
+import threading
 import time
+from unittest import mock
 from uuid import uuid4
 
 from ddt import data as ddt_data
 from ddt import ddt
 from django.conf import settings
+from django.db import connections
 from django.test import TestCase, TransactionTestCase, override_settings
 
 from openedx_authz.engine.enforcer import AuthzEnforcer
@@ -627,3 +630,93 @@ class TestEnforcerPolicyCacheBehavior(TransactionTestCase):
         new_cache_value = PolicyCacheControl.get_version()
         self.assertIsNotNone(new_cache_value)
         self.assertNotEqual(new_cache_value, old_cache_value)
+
+
+class TestEnforcerConcurrentInitialization(AuthzEnforcerTestMixin, TransactionTestCase):
+    """Regression tests for concurrent first access to the singleton (openedx-authz#671).
+
+    Uses TransactionTestCase so worker threads read committed policy rows
+    through their own database connections.
+    """
+
+    THREAD_COUNT = 4
+
+    def _seed_and_reset(self) -> None:
+        """Store the static policies in the database, then drop the singleton."""
+        enforcer = AuthzEnforcer.get_enforcer()
+        seed_static_authorization_policies(enforcer)
+        self._reset_authz_enforcer()
+
+    @override_settings(CASBIN_AUTO_LOAD_POLICY_INTERVAL=0)
+    def test_concurrent_first_access_shares_one_loaded_enforcer(self):
+        """Concurrent first callers build the enforcer once and all see a loaded policy.
+
+        Building is slowed down so every thread reaches the singleton check while
+        the first build is still in progress, the window in which an unguarded
+        singleton is replaced by a second, never-loaded enforcer.
+
+        Expected result:
+            - The enforcer is built exactly once
+            - Every thread receives the same enforcer instance
+            - That enforcer holds the stored policy (not an empty one)
+        """
+        self._seed_and_reset()
+
+        real_initialize = AuthzEnforcer._initialize_enforcer  # pylint: disable=protected-access
+
+        def slow_initialize():
+            enforcer = real_initialize()
+            time.sleep(0.2)
+            return enforcer
+
+        barrier = threading.Barrier(self.THREAD_COUNT)
+        results: list = []
+        errors: list[BaseException] = []
+        results_lock = threading.Lock()
+
+        def worker():
+            try:
+                barrier.wait(timeout=10)
+                enforcer = AuthzEnforcer.get_enforcer()
+                with results_lock:
+                    results.append(enforcer)
+            except BaseException as exc:
+                with results_lock:
+                    errors.append(exc)
+            finally:
+                connections.close_all()
+
+        with mock.patch.object(AuthzEnforcer, "_initialize_enforcer", side_effect=slow_initialize) as spy:
+            threads = [threading.Thread(target=worker) for _ in range(self.THREAD_COUNT)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=20)
+
+        self.assertFalse(any(thread.is_alive() for thread in threads), "A worker thread did not finish")
+        self.assertEqual(errors, [])
+        self.assertEqual(spy.call_count, 1)
+        self.assertEqual(len(results), self.THREAD_COUNT)
+        self.assertTrue(all(enforcer is results[0] for enforcer in results))
+        self.assertIs(AuthzEnforcer._enforcer, results[0])  # pylint: disable=protected-access
+        self.assertGreater(len(AuthzEnforcer._enforcer.get_policy()), 0)  # pylint: disable=protected-access
+
+    @override_settings(CASBIN_AUTO_LOAD_POLICY_INTERVAL=0)
+    def test_instantiation_returns_loaded_enforcer(self):
+        """``AuthzEnforcer()`` returns the singleton with its policy already loaded.
+
+        Expected result:
+            - The returned enforcer is the singleton
+            - Its policy is loaded and the loaded version matches the stored one
+        """
+        self._seed_and_reset()
+
+        enforcer = AuthzEnforcer()
+
+        self.assertIs(enforcer, AuthzEnforcer._enforcer)  # pylint: disable=protected-access
+        # __new__ returns the SyncedEnforcer, which pylint can't infer.
+        self.assertGreater(len(enforcer.get_policy()), 0)  # pylint: disable=no-member
+        self.assertEqual(
+            AuthzEnforcer._last_policy_loaded_version,  # pylint: disable=protected-access
+            PolicyCacheControl.get_version(),
+        )
