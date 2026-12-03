@@ -202,6 +202,11 @@ Fixed
   conflict regardless of priority, matching schema validation; only ``role_extensions`` are resolved
   by priority. This aligns the compiler with ADR 0031 and removes a path where a higher-priority file
   could silently replace a role's base definition.
+* ``AuthzEnforcer`` now builds and loads its enforcer under a lock and publishes it only after the
+  first policy load. Before, two requests arriving together as a process's first could leave that
+  process with an enforcer that never loaded its policy, so it refused role assignments and
+  permission checks until the next authz write
+  (`#671 <https://github.com/openedx/openedx-authz/issues/671>`_).
 * Migration ``0007_coursescope`` no longer fails with MySQL error 3780 when the platform's course table has a collation other than ``utf8mb4_unicode_ci``, because on MySQL it gives ``course_overview_id`` the collation of the course column it references before creating the foreign key (`#593 <https://github.com/openedx/openedx-authz/issues/593>`_). Databases where an earlier run of ``0007`` failed need the steps in :doc:`Recover From Failed Course Scope Migrations </how-tos/recover-failed-course-scope-migrations>` first.
 
 Changed

@@ -16,6 +16,7 @@ Requires `CASBIN_MODEL` setting.
 """
 
 import logging
+import threading
 from copy import deepcopy
 from uuid import uuid4
 
@@ -56,17 +57,46 @@ class AuthzEnforcer:
     Attributes:
         _enforcer (SyncedEnforcer): The singleton enforcer instance.
         _adapter (ExtendedAdapter): The singleton adapter instance.
+        _init_lock (threading.Lock): Serializes the one-time build and first load
+            of the singleton so concurrent first callers share one loaded enforcer.
     """
 
     _enforcer = None
     _adapter = None
     _last_policy_loaded_version = None
+    _init_lock = threading.Lock()
 
     def __new__(cls):
         """Singleton pattern to ensure a single enforcer instance."""
-        if cls._enforcer is None:
-            cls._enforcer = cls._initialize_enforcer()
+        cls._ensure_enforcer()
         return cls._enforcer
+
+    @classmethod
+    def _ensure_enforcer(cls) -> None:
+        """Build and load the singleton enforcer once per process.
+
+        The enforcer is assigned to ``cls._enforcer`` only after its first policy
+        load. Without the lock, two concurrent first callers could each build an
+        enforcer; the second would overwrite the loaded one, see the policy
+        version as already current, and skip loading, leaving the process with
+        an empty policy (openedx-authz#671).
+
+        Returns:
+            None
+        """
+        if cls._enforcer is not None:
+            return
+        with cls._init_lock:
+            if cls._enforcer is not None:
+                return
+            enforcer = cls._initialize_enforcer()
+            # Read the version before loading: a write that lands during the load
+            # bumps the version, so the next check reloads instead of missing it.
+            version = cls._get_or_init_policy_version()
+            enforcer.load_policy()
+            cls._last_policy_loaded_version = version
+            cls._enforcer = enforcer
+            logger.info(f"Loaded policy to version {version}")
 
     @classmethod
     def configure_enforcer_auto_loading(cls, auto_load_policy_interval: int = None):
@@ -168,19 +198,28 @@ class AuthzEnforcer:
         Returns:
             None
         """
-        last_version = PolicyCacheControl.get_version()
-
-        if last_version is None:
-            # No version in cache control; initialize it
-            last_version = uuid4()
-            PolicyCacheControl.set_version(last_version)
-            logger.info("Initialized policy last modified version in cache control.")
+        last_version = cls._get_or_init_policy_version()
 
         if cls._last_policy_loaded_version is None or last_version != cls._last_policy_loaded_version:
             # Policy has been modified since last load; reload it
             cls._enforcer.load_policy()
             cls._last_policy_loaded_version = last_version
             logger.info(f"Reloaded policy to version {last_version}")
+
+    @classmethod
+    def _get_or_init_policy_version(cls):
+        """Return the current policy version, initializing it if none is stored.
+
+        Returns:
+            UUID: The policy version stored in the cache control model.
+        """
+        version = PolicyCacheControl.get_version()
+        if version is None:
+            # No version in cache control; initialize it
+            version = uuid4()
+            PolicyCacheControl.set_version(version)
+            logger.info("Initialized policy last modified version in cache control.")
+        return version
 
     @classmethod
     def invalidate_policy_cache(cls):
@@ -203,8 +242,7 @@ class AuthzEnforcer:
         Returns:
             SyncedEnforcer: The singleton enforcer instance.
         """
-        if cls._enforcer is None:
-            cls._enforcer = cls._initialize_enforcer()
+        cls._ensure_enforcer()
 
         # (re)load policy if needed
         cls.load_policy_if_needed()
