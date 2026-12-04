@@ -9,6 +9,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from casbin_adapter.models import CasbinRule
+from crum import impersonate
 from ddt import data, ddt, unpack
 from django.contrib.auth import get_user_model
 from django.db.models import QuerySet
@@ -32,12 +33,12 @@ from openedx_authz.api.exceptions import (
     MissingPermissionDependenciesError,
     StaticRoleError,
 )
-from openedx_authz.api.roles import assign_role_to_subject_in_scope
+from openedx_authz.api.roles import assign_role_to_subject_in_scope, unassign_role_from_subject_in_scope
 from openedx_authz.constants import CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH, CUSTOM_ROLE_ID_MAX_LENGTH, DefinitionKind
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.engine.policy import PolicyRow, PolicyStore
 from openedx_authz.engine.schema.pipeline import SchemaPipeline
-from openedx_authz.models.core import ExtendedCasbinRule
+from openedx_authz.models.core import ExtendedCasbinRule, RoleAssignmentAudit, RoleDefinitionAudit
 from openedx_authz.models.engine import PolicyCacheControl
 from openedx_authz.models.schema import (
     AuthzPermissionCategory,
@@ -948,3 +949,217 @@ class TestCustomRolesAndSchemaDeployments(CustomRoleTestCase):
         self.assertEqual(self.stored_policy_rows(role.role_id).count(), 2)
         self.assertTrue(self.is_allowed(VIEW_LIBRARY))
         self.assertTrue(self.is_allowed(EDIT_LIBRARY_CONTENT))
+
+
+@ddt
+class TestCustomRoleAuditTrail(CustomRoleTestCase):
+    """Every custom role change leaves one RoleDefinitionAudit record once it commits (ADR 0037)."""
+
+    def run_committed(self, operation, *args, **kwargs):
+        """Run a custom role operation and the callbacks its transaction registers on commit."""
+        with self.captureOnCommitCallbacks(execute=True):
+            return operation(*args, **kwargs)
+
+    def create_audited_role(self, permissions: Sequence[str] = (VIEW_LIBRARY,)) -> AuthzRoleDefinition:
+        """Create a library role with a description and committed records."""
+        return self.run_committed(create_custom_role, "Designer", "Designs", LIBRARY_SCOPE_TYPE, permissions)
+
+    @staticmethod
+    def record(operation: str) -> RoleDefinitionAudit:
+        """The only record with the given operation."""
+        return RoleDefinitionAudit.objects.get(operation=operation)
+
+    def test_create_records_the_full_role(self):
+        """A new role is recorded as created, with every field it was created with."""
+        role = self.create_audited_role(permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+
+        record = RoleDefinitionAudit.objects.get()
+        self.assertEqual(record.operation, RoleDefinitionAudit.OPERATIONS.created)
+        self.assertEqual(record.role, make_role_key(role.role_id))
+        self.assertEqual(
+            record.changes,
+            {
+                "display_name": "Designer",
+                "description": "Designs",
+                "scope_types": [LIBRARY_SCOPE_TYPE],
+                "permissions": sorted([VIEW_LIBRARY, EDIT_LIBRARY_CONTENT]),
+            },
+        )
+        self.assertIsNone(record.actor_id)
+
+    def test_actor_is_the_current_user(self):
+        """The record names the user who made the change."""
+        actor = User.objects.get(username="alice")
+
+        with impersonate(actor):
+            self.create_audited_role()
+
+        self.assertEqual(RoleDefinitionAudit.objects.get().actor_id, actor.id)
+
+    def test_description_edit_records_old_and_new_values(self):
+        """Only the description is recorded when only the description changes."""
+        role = self.create_audited_role()
+
+        self.run_committed(update_custom_role, role.role_id, description="Designs libraries")
+
+        self.assertEqual(
+            self.record(RoleDefinitionAudit.OPERATIONS.updated).changes,
+            {"description": {"old": "Designs", "new": "Designs libraries"}},
+        )
+
+    def test_permission_edit_records_what_was_added_and_removed(self):
+        """A permission edit lists the permissions added and removed, not the ones kept."""
+        role = self.create_audited_role(permissions=[VIEW_LIBRARY, VIEW_LIBRARY_TEAM])
+
+        self.run_committed(update_custom_role, role.role_id, permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+
+        self.assertEqual(
+            self.record(RoleDefinitionAudit.OPERATIONS.updated).changes,
+            {"permissions_added": [EDIT_LIBRARY_CONTENT], "permissions_removed": [VIEW_LIBRARY_TEAM]},
+        )
+
+    def test_empty_permission_lists_are_left_out(self):
+        """Adding a permission records no ``permissions_removed`` key."""
+        role = self.create_audited_role()
+
+        self.run_committed(update_custom_role, role.role_id, permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+
+        self.assertEqual(
+            self.record(RoleDefinitionAudit.OPERATIONS.updated).changes, {"permissions_added": [EDIT_LIBRARY_CONTENT]}
+        )
+
+    def test_edit_of_both_fields_is_one_record(self):
+        """One request is one record, even when it changes the description and the permissions."""
+        role = self.create_audited_role(permissions=[VIEW_LIBRARY, VIEW_LIBRARY_TEAM])
+
+        self.run_committed(
+            update_custom_role, role.role_id, description="Edits", permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT]
+        )
+
+        self.assertEqual(
+            self.record(RoleDefinitionAudit.OPERATIONS.updated).changes,
+            {
+                "description": {"old": "Designs", "new": "Edits"},
+                "permissions_added": [EDIT_LIBRARY_CONTENT],
+                "permissions_removed": [VIEW_LIBRARY_TEAM],
+            },
+        )
+
+    def test_edit_that_changes_nothing_records_nothing(self):
+        """An edit that sends the current values leaves no record, but still sets ``updated_at``."""
+        role = self.create_audited_role()
+        updated_at = AuthzRoleDefinition.objects.get(pk=role.pk).updated_at
+
+        self.run_committed(update_custom_role, role.role_id, description="Designs", permissions=[VIEW_LIBRARY])
+
+        self.assertFalse(RoleDefinitionAudit.objects.filter(operation=RoleDefinitionAudit.OPERATIONS.updated).exists())
+        self.assertGreater(AuthzRoleDefinition.objects.get(pk=role.pk).updated_at, updated_at)
+
+    @data(
+        ("create", RoleDefinitionAudit.OPERATIONS.created),
+        ("update", RoleDefinitionAudit.OPERATIONS.updated),
+        ("remove", RoleDefinitionAudit.OPERATIONS.deleted),
+    )
+    @unpack
+    def test_event_is_sent_only_when_the_change_commits(self, operation, recorded_operation):
+        """The role event waits for the commit: nothing is recorded until the callback runs."""
+        role = self.create_audited_role() if operation != "create" else None
+        changes = {
+            "create": lambda: create_custom_role("Editor", "", LIBRARY_SCOPE_TYPE, [VIEW_LIBRARY]),
+            "update": lambda: update_custom_role(role.role_id, description="Edits"),
+            "remove": lambda: remove_custom_role(role.role_id),
+        }
+
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            changes[operation]()
+
+        self.assertFalse(RoleDefinitionAudit.objects.filter(operation=recorded_operation).exists())
+        self.assertEqual(len(callbacks), 1)
+        callbacks[0]()
+        self.assertEqual(RoleDefinitionAudit.objects.filter(operation=recorded_operation).count(), 1)
+
+    def test_remove_records_the_full_role(self):
+        """A removed role is recorded as deleted, with what it granted before the removal."""
+        role = self.create_audited_role(permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+
+        self.run_committed(remove_custom_role, role.role_id)
+
+        self.assertEqual(
+            self.record(RoleDefinitionAudit.OPERATIONS.deleted).changes,
+            {
+                "display_name": "Designer",
+                "description": "Designs",
+                "scope_types": [LIBRARY_SCOPE_TYPE],
+                "permissions": sorted([VIEW_LIBRARY, EDIT_LIBRARY_CONTENT]),
+            },
+        )
+
+    def test_removed_role_record_includes_kept_hidden_permissions(self):
+        """The deleted record lists a hidden permission the role still granted."""
+        role = self.create_audited_role(permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+        self.hide_permission(EDIT_LIBRARY_CONTENT, whole_category=False)
+
+        self.run_committed(remove_custom_role, role.role_id)
+
+        self.assertEqual(
+            self.record(RoleDefinitionAudit.OPERATIONS.deleted).changes["permissions"],
+            sorted([VIEW_LIBRARY, EDIT_LIBRARY_CONTENT]),
+        )
+
+    def test_assignments_deleted_with_the_role_carry_its_change_id(self):
+        """Each assignment removed with the role links to the role's deleted record."""
+        role = self.create_audited_role()
+        self.run_committed(self.assign, role)
+
+        self.run_committed(remove_custom_role, role.role_id, delete_assignments=True)
+
+        deleted = self.record(RoleDefinitionAudit.OPERATIONS.deleted)
+        assignment = RoleAssignmentAudit.objects.get(operation=RoleAssignmentAudit.OPERATIONS.deleted)
+        self.assertEqual(assignment.role_change_id, deleted.change_id)
+        self.assertEqual((assignment.subject, assignment.role), (ALICE, make_role_key(role.role_id)))
+
+    def test_direct_assignment_changes_have_no_change_id(self):
+        """Assigning and unassigning a custom role directly is not linked to any role change."""
+        role = self.create_audited_role()
+        self.run_committed(self.assign, role)
+
+        self.run_committed(
+            unassign_role_from_subject_in_scope,
+            SubjectData(namespaced_key=ALICE),
+            RoleData(external_key=role.role_id),
+            ScopeData(namespaced_key=LIBRARY),
+        )
+
+        self.assertEqual(RoleAssignmentAudit.objects.count(), 2)
+        self.assertFalse(RoleAssignmentAudit.objects.filter(role_change_id__isnull=False).exists())
+
+    def test_each_change_has_its_own_change_id(self):
+        """Records of different changes to the same role never share a change ID."""
+        role = self.create_audited_role()
+        self.run_committed(update_custom_role, role.role_id, description="Edits")
+        self.run_committed(remove_custom_role, role.role_id)
+
+        change_ids = set(RoleDefinitionAudit.objects.values_list("change_id", flat=True))
+
+        self.assertEqual(len(change_ids), 3)
+
+    def test_rejected_request_records_nothing(self):
+        """A request that fails validation leaves no record."""
+        role = self.create_audited_role()
+
+        with self.assertRaises(InvalidCustomRoleError):
+            self.run_committed(update_custom_role, role.role_id, permissions=[])
+        with self.assertRaises(CustomRoleNameTakenError):
+            self.run_committed(create_custom_role, "Designer", "", LIBRARY_SCOPE_TYPE, [VIEW_LIBRARY])
+
+        self.assertEqual(RoleDefinitionAudit.objects.count(), 1)
+
+    def test_rolled_back_change_records_nothing(self):
+        """A change whose transaction rolls back sends no event, so it leaves no record."""
+        with (
+            patch("openedx_authz.api.custom_roles._add_grants", side_effect=RuntimeError("simulated failure")),
+            self.assertRaises(RuntimeError),
+        ):
+            self.create_audited_role()
+
+        self.assertFalse(RoleDefinitionAudit.objects.exists())

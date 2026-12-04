@@ -158,6 +158,13 @@ Added
   learners, granted to Course Admin only.
 * Added the ``courses.view_learner_course_status`` permission for viewing a learner's course
   status in the Instructor Dashboard, granted to Course Admin and Course Staff.
+* Added an audit trail for custom role changes (ADR 0037), in migration
+  ``0016_role_definition_audit``. Creating, editing or removing a custom role sends a
+  ``ROLE_DEFINITION_*`` event on commit, recorded in ``RoleDefinitionAudit`` and shown read-only in
+  Django admin. Assignments deleted with a removed role carry its ``change_id`` in the new
+  ``RoleAssignmentAudit.role_change_id``. Setting ``AUTHZ_AUDIT_RECORDS_ENABLED`` (on by default)
+  to ``False`` stops writing both audit tables. Requires an ``openedx-events`` release with these
+  events.
 
 Changed
 ========

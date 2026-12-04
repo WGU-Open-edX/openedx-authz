@@ -370,6 +370,15 @@ class RoleAssignmentAudit(models.Model):
         blank=True,
         help_text="Database ID of the user who performed the operation. Null for system-initiated actions.",
     )
+    role_change_id = models.UUIDField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text=(
+            "change_id of the role definition change that caused this assignment change, such as the "
+            "removal of a custom role. Null for direct assignments and removals."
+        ),
+    )
     timestamp = models.DateTimeField()
 
     class Meta:
@@ -395,3 +404,58 @@ class RoleAssignmentAudit(models.Model):
     def scope_display(self) -> str:
         """Scope key without the namespace prefix (e.g. ``lib:Org1:lib1`` for ``lib^lib:Org1:lib1``)."""
         return self.scope.split(AUTHZ_POLICY_ATTRIBUTES_SEPARATOR, 1)[-1]
+
+
+class RoleDefinitionAudit(models.Model):
+    """Model to audit changes to custom role definitions (ADR 0037).
+
+    .. no_pii:
+
+    Each record describes one change to one role: its creation, an edit of its description or
+    permissions, its removal, or a deployment that dropped some of its grants. Like
+    ``RoleAssignmentAudit``, values are plain strings with no foreign keys, so records survive the
+    removal of the role.
+    """
+
+    class Operations(NamedTuple):
+        created: str = "created"
+        updated: str = "updated"
+        deleted: str = "deleted"
+
+    OPERATIONS = Operations()
+
+    operation = models.CharField(
+        max_length=20,
+        choices=[(op, op) for op in OPERATIONS],
+    )
+    change_id = models.UUIDField(
+        unique=True,
+        help_text="Identifies this change. Assignment changes it caused carry the same value as role_change_id.",
+    )
+    role = models.CharField(
+        max_length=255,
+        help_text="Namespaced key of the role (e.g. 'role^custom_course_designer').",
+    )
+    changes = models.JSONField(
+        default=dict,
+        help_text="The full role for created and deleted records, only the changed fields for updated ones.",
+    )
+    actor_id = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text="Database ID of the user who performed the operation. Null for system-initiated actions.",
+    )
+    timestamp = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "Role Definition Audit"
+        verbose_name_plural = "Role Definition Audits"
+        ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["role"], name="role_def_audit_role_idx"),
+        ]
+
+    @property
+    def role_display(self) -> str:
+        """Role ID without the namespace prefix (e.g. ``custom_designer`` for ``role^custom_designer``)."""
+        return self.role.split(AUTHZ_POLICY_ATTRIBUTES_SEPARATOR, 1)[-1]

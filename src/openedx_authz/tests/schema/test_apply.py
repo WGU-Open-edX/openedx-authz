@@ -30,6 +30,7 @@ from openedx_authz.engine.renderer import ApplyResult, PolicyRenderer, SchemaApp
 from openedx_authz.engine.schema.compilation import SchemaCompiler
 from openedx_authz.engine.schema.exceptions import SchemaApplyError
 from openedx_authz.engine.schema.types import SchemaDocument
+from openedx_authz.models.core import RoleDefinitionAudit
 from openedx_authz.models.engine import PolicyCacheControl
 from openedx_authz.models.schema import (
     AuthzPermissionCategory,
@@ -719,6 +720,52 @@ class TestCustomRoles:
 
         assert AuthzRoleDefinition.objects.get(role_id="custom_designer").updated_at > earlier
         assert AuthzRoleDefinition.objects.get(role_id="custom_reviewer").updated_at == earlier
+
+    def test_opt_in_records_one_update_per_role_that_lost_grants(self, django_capture_on_commit_callbacks):
+        """Each custom role that loses grants gets its own system ``updated`` record (ADR 0037)."""
+        enforcer = self._seeded_enforcer(custom_permissions=("courses.view_course", "courses.manage_tags"))
+        _add_custom_role(enforcer, role_id="custom_tagger", permissions=("courses.manage_tags",))
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _apply(enforcer, _without_permission("manage_tags"), drop_custom_role_permissions=True)
+
+        records = list(RoleDefinitionAudit.objects.order_by("role"))
+        assert [record.role for record in records] == ["role^custom_designer", "role^custom_tagger"]
+        for record in records:
+            assert record.operation == RoleDefinitionAudit.OPERATIONS.updated
+            assert record.changes == {"permissions_removed": ["courses.manage_tags"]}
+            assert record.actor_id is None
+        assert records[0].change_id != records[1].change_id
+
+    def test_dropped_grant_events_wait_for_the_commit(self, django_capture_on_commit_callbacks):
+        """The ``updated`` records are written only when the apply's callbacks run on commit."""
+        enforcer = self._seeded_enforcer(custom_permissions=("courses.view_course", "courses.manage_tags"))
+
+        with django_capture_on_commit_callbacks(execute=False) as callbacks:
+            _apply(enforcer, _without_permission("manage_tags"), drop_custom_role_permissions=True)
+
+        assert not RoleDefinitionAudit.objects.exists()
+        assert len(callbacks) == 1
+        callbacks[0]()
+        assert RoleDefinitionAudit.objects.get().role == "role^custom_designer"
+
+    def test_stopped_apply_records_nothing(self, django_capture_on_commit_callbacks):
+        """Without the opt-in the apply stops before any write, so no role change is recorded."""
+        enforcer = self._seeded_enforcer(custom_permissions=("courses.view_course", "courses.manage_tags"))
+
+        with django_capture_on_commit_callbacks(execute=True), pytest.raises(SchemaApplyError):
+            _apply(enforcer, _without_permission("manage_tags"))
+
+        assert not RoleDefinitionAudit.objects.exists()
+
+    def test_apply_that_keeps_custom_grants_records_nothing(self, django_capture_on_commit_callbacks):
+        """A deployment that drops no custom role grant leaves no role change record."""
+        enforcer = self._seeded_enforcer()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            _apply(enforcer, _without_permission("export_course"))
+
+        assert not RoleDefinitionAudit.objects.exists()
 
 
 @pytest.mark.django_db
