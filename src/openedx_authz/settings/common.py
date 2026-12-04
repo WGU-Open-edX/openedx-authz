@@ -59,3 +59,9 @@ def plugin_settings(settings):
     # This setting defines whether to enable automatic course migration. See ADR-0013 for more details.
     if not hasattr(settings, "ENABLE_AUTOMATIC_AUTHZ_COURSE_AUTHORING_MIGRATION"):
         settings.ENABLE_AUTOMATIC_AUTHZ_COURSE_AUTHORING_MIGRATION = False
+
+    # Set default AUTHZ_AUDIT_RECORDS_ENABLED if not already set.
+    # This setting defines whether role assignment and role definition changes are written to the
+    # audit tables. The events are sent either way. See ADR-0012 and ADR-0037 for more details.
+    if not hasattr(settings, "AUTHZ_AUDIT_RECORDS_ENABLED"):
+        settings.AUTHZ_AUDIT_RECORDS_ENABLED = True

@@ -5,11 +5,15 @@ import json
 from casbin_adapter.models import CasbinRule
 from django import forms
 from django.contrib import admin
+from django.db.models import OuterRef, Subquery
+from django.db.models.functions import Substr
+from django.urls import reverse
 from django.utils.html import format_html
 
 from openedx_authz.api.data import ContentLibraryData, CourseOverviewData
-from openedx_authz.models import AuthzCourseAuthoringMigrationRun, ExtendedCasbinRule
-from openedx_authz.models.core import RoleAssignmentAudit
+from openedx_authz.data import AUTHZ_POLICY_ATTRIBUTES_SEPARATOR, ROLE_NAMESPACE
+from openedx_authz.models import AuthzCourseAuthoringMigrationRun, AuthzRoleDefinition, ExtendedCasbinRule
+from openedx_authz.models.core import RoleAssignmentAudit, RoleDefinitionAudit
 
 
 def pretty_json(value) -> str:
@@ -124,9 +128,9 @@ class RoleAssignmentAuditAdmin(admin.ModelAdmin):
 
     list_display = ("operation", "display_subject", "display_role", "display_scope", "actor_id", "timestamp")
     list_filter = ("operation", ScopeTypeFilter)
-    search_fields = ("subject", "role", "scope")
+    search_fields = ("subject", "role", "scope", "role_change_id")
     date_hierarchy = "timestamp"
-    readonly_fields = ("operation", "subject", "role", "scope", "actor_id", "timestamp")
+    readonly_fields = ("operation", "subject", "role", "scope", "actor_id", "role_change_id", "timestamp")
 
     @admin.display(description="subject")
     def display_subject(self, obj):
@@ -142,6 +146,74 @@ class RoleAssignmentAuditAdmin(admin.ModelAdmin):
     def display_scope(self, obj):
         """Scope key without the namespace prefix."""
         return obj.scope_display
+
+    def has_add_permission(self, request):
+        """Audit records are created by the system only."""
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Audit records must not be modified after creation."""
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """Audit records must not be deleted through the admin."""
+        return False
+
+
+@admin.register(RoleDefinitionAudit)
+class RoleDefinitionAuditAdmin(admin.ModelAdmin):
+    """Read-only admin for the custom role change log (ADR 0037)."""
+
+    list_display = ("operation", "display_role", "role_display_name", "actor_id", "timestamp")
+    list_filter = ("operation", "role", "actor_id")
+    search_fields = ("role", "change_id")
+    date_hierarchy = "timestamp"
+    readonly_fields = (
+        "operation",
+        "change_id",
+        "role",
+        "role_display_name",
+        "pretty_changes",
+        "actor_id",
+        "timestamp",
+        "assignment_changes",
+    )
+    fields = readonly_fields
+
+    def get_queryset(self, request):
+        """
+        Add the display name of each record's role with one subquery.
+
+        The subquery matches the role ID without its namespace. The audit has no foreign key to the
+        role, and a removed custom role keeps its row, so the name is still found after the role is
+        removed.
+        """
+        role_id_start = len(f"{ROLE_NAMESPACE}{AUTHZ_POLICY_ATTRIBUTES_SEPARATOR}") + 1
+        display_names = AuthzRoleDefinition.objects.filter(role_id=Substr(OuterRef("role"), role_id_start)).values(
+            "display_name"
+        )[:1]
+        return super().get_queryset(request).annotate(role_name=Subquery(display_names))
+
+    @admin.display(description="role")
+    def display_role(self, obj):
+        """Role ID without the namespace prefix."""
+        return obj.role_display
+
+    @admin.display(description="display name")
+    def role_display_name(self, obj):
+        """Return the display name of the role, which a removed custom role keeps."""
+        return obj.role_name or "-"
+
+    @admin.display(description="changes")
+    def pretty_changes(self, obj):
+        """Return formatted JSON for the changes field."""
+        return pretty_json(obj.changes)
+
+    @admin.display(description="assignment changes")
+    def assignment_changes(self, obj):
+        """Link to the assignment audit records this change caused, such as the removal of a custom role."""
+        url = reverse("admin:openedx_authz_roleassignmentaudit_changelist")
+        return format_html('<a href="{}?role_change_id={}">View assignment changes</a>', url, obj.change_id)
 
     def has_add_permission(self, request):
         """Audit records are created by the system only."""

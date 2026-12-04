@@ -7,6 +7,7 @@ Also covers ``trigger_course_authoring_migration`` using stub waffle model class
 waffle models are not imported in the test environment).
 """
 
+import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -16,17 +17,19 @@ from ddt import data, ddt, unpack
 from django.test import TestCase, override_settings
 from opaque_keys.edx.keys import CourseKey
 from opaque_keys.edx.locator import LibraryLocatorV2
-from openedx_events.authz.data import RoleAssignmentData
+from openedx_events.authz.data import RoleAssignmentData, RoleDefinitionData
+from openedx_events.authz.signals import ROLE_DEFINITION_CREATED, ROLE_DEFINITION_DELETED, ROLE_DEFINITION_UPDATED
 
 from openedx_authz.handlers import (
     WAFFLE_OVERRIDE_FORCE_OFF,
     WAFFLE_OVERRIDE_FORCE_ON,
     create_audit_record_on_role_assignment_change,
+    create_audit_record_on_role_definition_change,
     get_migration_type,
     trigger_course_authoring_migration,
 )
 from openedx_authz.models.authz_migration import MigrationType, ScopeType
-from openedx_authz.models.core import ExtendedCasbinRule, RoleAssignmentAudit, Scope, Subject
+from openedx_authz.models.core import ExtendedCasbinRule, RoleAssignmentAudit, RoleDefinitionAudit, Scope, Subject
 from openedx_authz.models.subjects import UserSubject
 from openedx_authz.tests.stubs.models import (
     ContentLibrary,
@@ -745,6 +748,9 @@ class TestGetMigrationType(TestCase):
         self.assertIsNone(get_migration_type(curr, prev, global_flag_enabled=True))
 
 
+ROLE_CHANGE_ID = "0b6c3d1e-6f1a-4d55-9a5e-2f0f3c9d7a10"
+
+
 class TestCreateAuditRecordHandler(TestCase):
     """Confirm the audit record handler creates RoleAssignmentAudit entries correctly."""
 
@@ -826,3 +832,146 @@ class TestCreateAuditRecordHandler(TestCase):
         mock_logger.exception.assert_called_once()
         self.assertIn("Error creating audit record", mock_logger.exception.call_args[0][0])
         self.assertEqual(RoleAssignmentAudit.objects.count(), 0)
+
+    def test_stores_the_role_change_id(self):
+        """An assignment removed by a role change keeps that change's ID.
+
+        Expected result:
+        - The RoleAssignmentAudit record has the role_change_id of the event.
+        """
+        role_assignment = RoleAssignmentData(
+            operation=RoleAssignmentAudit.OPERATIONS.deleted,
+            subject="user^john_doe",
+            role="role^custom_designer",
+            scope="lib^org1:lib1",
+            role_change_id=ROLE_CHANGE_ID,
+        )
+
+        self._call_handler(role_assignment)
+
+        self.assertEqual(str(RoleAssignmentAudit.objects.get().role_change_id), ROLE_CHANGE_ID)
+
+    def test_direct_changes_have_no_role_change_id(self):
+        """An assignment change that no role change caused leaves role_change_id empty.
+
+        Expected result:
+        - The RoleAssignmentAudit record has no role_change_id.
+        """
+        role_assignment = RoleAssignmentData(
+            operation=RoleAssignmentAudit.OPERATIONS.deleted,
+            subject="user^john_doe",
+            role="role^library_admin",
+            scope="lib^org1:lib1",
+        )
+
+        self._call_handler(role_assignment)
+
+        self.assertIsNone(RoleAssignmentAudit.objects.get().role_change_id)
+
+    @override_settings(AUTHZ_AUDIT_RECORDS_ENABLED=False)
+    def test_setting_turns_the_handler_off(self):
+        """With AUTHZ_AUDIT_RECORDS_ENABLED off, no record is written.
+
+        Expected result:
+        - No RoleAssignmentAudit record exists.
+        """
+        role_assignment = RoleAssignmentData(
+            operation=RoleAssignmentAudit.OPERATIONS.created,
+            subject="user^john_doe",
+            role="role^library_admin",
+            scope="lib^org1:lib1",
+        )
+
+        self._call_handler(role_assignment)
+
+        self.assertFalse(RoleAssignmentAudit.objects.exists())
+
+
+@ddt
+class TestCreateRoleDefinitionAuditHandler(TestCase):
+    """Confirm the role definition audit handler creates RoleDefinitionAudit entries correctly (ADR 0037)."""
+
+    TIMESTAMP = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+    CHANGES = {"description": {"old": "", "new": "Designs courses"}}
+
+    def _call_handler(self, signal, role_definition):
+        """Invoke the handler directly, as the signal would, with a mock metadata object."""
+        metadata = MagicMock()
+        metadata.time = self.TIMESTAMP
+        create_audit_record_on_role_definition_change(
+            sender=None,
+            role_definition=role_definition,
+            signal=signal,
+            metadata=metadata,
+        )
+
+    def _event_data(self, actor_id=None):
+        """Event data for a change to the custom designer role."""
+        return RoleDefinitionData(
+            change_id=ROLE_CHANGE_ID,
+            role="role^custom_designer",
+            changes=json.dumps(self.CHANGES),
+            actor_id=actor_id,
+        )
+
+    @data(
+        (ROLE_DEFINITION_CREATED, RoleDefinitionAudit.OPERATIONS.created),
+        (ROLE_DEFINITION_UPDATED, RoleDefinitionAudit.OPERATIONS.updated),
+        (ROLE_DEFINITION_DELETED, RoleDefinitionAudit.OPERATIONS.deleted),
+    )
+    @unpack
+    def test_event_type_gives_the_operation(self, signal, operation):
+        """Each event is recorded with its operation and every field of the payload.
+
+        Expected result:
+        - One RoleDefinitionAudit record with the operation of the event, the change ID, role,
+          parsed changes, actor and the event timestamp.
+        """
+        self._call_handler(signal, self._event_data(actor_id=7))
+
+        audit = RoleDefinitionAudit.objects.get()
+        self.assertEqual(audit.operation, operation)
+        self.assertEqual(str(audit.change_id), ROLE_CHANGE_ID)
+        self.assertEqual(audit.role, "role^custom_designer")
+        self.assertEqual(audit.changes, self.CHANGES)
+        self.assertEqual(audit.actor_id, 7)
+        self.assertEqual(audit.timestamp, self.TIMESTAMP)
+
+    def test_sending_the_event_writes_the_record(self):
+        """The handler is connected to the signal.
+
+        Expected result:
+        - Sending ROLE_DEFINITION_UPDATED writes one 'updated' record.
+        """
+        ROLE_DEFINITION_UPDATED.send_event(role_definition=self._event_data())
+
+        self.assertEqual(RoleDefinitionAudit.objects.get().operation, RoleDefinitionAudit.OPERATIONS.updated)
+
+    def test_logs_exception_and_does_not_raise_when_creation_fails(self):
+        """Handler logs the error without re-raising when RoleDefinitionAudit.create fails.
+
+        Expected result:
+        - logger.exception is called once with a message containing 'Error creating audit record'.
+        - No RoleDefinitionAudit record is created.
+        """
+        with (
+            patch("openedx_authz.handlers.RoleDefinitionAudit.objects.create") as mock_create,
+            patch("openedx_authz.handlers.logger") as mock_logger,
+        ):
+            mock_create.side_effect = Exception("DB error")
+            self._call_handler(ROLE_DEFINITION_CREATED, self._event_data())
+
+        mock_logger.exception.assert_called_once()
+        self.assertIn("Error creating audit record", mock_logger.exception.call_args[0][0])
+        self.assertEqual(RoleDefinitionAudit.objects.count(), 0)
+
+    @override_settings(AUTHZ_AUDIT_RECORDS_ENABLED=False)
+    def test_setting_turns_the_handler_off(self):
+        """With AUTHZ_AUDIT_RECORDS_ENABLED off, the event is still sent but no record is written.
+
+        Expected result:
+        - No RoleDefinitionAudit record exists.
+        """
+        ROLE_DEFINITION_CREATED.send_event(role_definition=self._event_data())
+
+        self.assertFalse(RoleDefinitionAudit.objects.exists())

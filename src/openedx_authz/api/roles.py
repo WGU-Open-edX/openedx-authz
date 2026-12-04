@@ -299,7 +299,13 @@ def batch_assign_role_to_subjects_in_scope(subjects: list[SubjectData], role: Ro
         assign_role_to_subject_in_scope(subject, role, scope)
 
 
-def unassign_role_from_subject_in_scope(subject: SubjectData, role: RoleData, scope: ScopeData) -> bool:
+def unassign_role_from_subject_in_scope(
+    subject: SubjectData,
+    role: RoleData,
+    scope: ScopeData,
+    *,
+    role_change_id: str | None = None,
+) -> bool:
     """Unassign a role from a subject within a specific scope.
 
     This function removes a role assignment by deleting the corresponding grouping policy from the enforcer and
@@ -310,6 +316,8 @@ def unassign_role_from_subject_in_scope(subject: SubjectData, role: RoleData, sc
         subject: The ID of the subject.
         role: The role to unassign.
         scope: The scope from which to unassign the role.
+        role_change_id: The ``change_id`` of the role definition change that removes this assignment, such as
+            the removal of a custom role (ADR 0037). Left empty for direct removals.
 
     Returns:
         bool: True if the role was unassigned successfully, False otherwise.
@@ -330,6 +338,7 @@ def unassign_role_from_subject_in_scope(subject: SubjectData, role: RoleData, sc
                     role=role.namespaced_key,
                     scope=scope.namespaced_key,
                     actor_id=getattr(get_current_user(), "id", None),
+                    role_change_id=role_change_id,
                 )
             )
         )

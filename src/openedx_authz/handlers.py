@@ -6,6 +6,7 @@ These handlers ensure proper cleanup and consistency when models are deleted.
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Union
 
@@ -14,13 +15,19 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
-from openedx_events.authz.signals import ROLE_ASSIGNMENT_CREATED, ROLE_ASSIGNMENT_DELETED
+from openedx_events.authz.signals import (
+    ROLE_ASSIGNMENT_CREATED,
+    ROLE_ASSIGNMENT_DELETED,
+    ROLE_DEFINITION_CREATED,
+    ROLE_DEFINITION_DELETED,
+    ROLE_DEFINITION_UPDATED,
+)
 from waffle.models import Flag
 
 from openedx_authz.api.users import unassign_all_roles_from_user
 from openedx_authz.engine.utils import run_course_authoring_migration
 from openedx_authz.models.authz_migration import MigrationType, ScopeType
-from openedx_authz.models.core import ExtendedCasbinRule, RoleAssignmentAudit
+from openedx_authz.models.core import ExtendedCasbinRule, RoleAssignmentAudit, RoleDefinitionAudit
 from openedx_authz.models.scopes import ContentLibrary, ContentLibraryScope, CourseOverview, CourseScope
 from openedx_authz.models.subjects import UserSubject
 
@@ -374,6 +381,8 @@ def create_audit_record_on_role_assignment_change(sender, role_assignment, **kwa
         role_assignment: RoleAssignmentEventData carrying the operation, subject, role, scope, and actor.
         **kwargs: Additional keyword arguments from the signal.
     """
+    if not audit_records_enabled():
+        return
     try:
         RoleAssignmentAudit.objects.create(
             operation=role_assignment.operation,
@@ -381,10 +390,60 @@ def create_audit_record_on_role_assignment_change(sender, role_assignment, **kwa
             role=role_assignment.role,
             scope=role_assignment.scope,
             actor_id=role_assignment.actor_id,
+            role_change_id=role_assignment.role_change_id,
             timestamp=kwargs["metadata"].time,
         )
     except Exception as exc:  # pylint: disable=broad-exception-caught
         logger.exception(
             "Error creating audit record for role assignment change: %s",
+            exc,
+        )
+
+
+def audit_records_enabled() -> bool:
+    """
+    Return whether the audit handlers write records (``AUTHZ_AUDIT_RECORDS_ENABLED``, on by default).
+
+    Operators who send the events to an event bus, Aspects or a SIEM can turn the database write
+    off. The events are still sent either way.
+    """
+    return getattr(settings, "AUTHZ_AUDIT_RECORDS_ENABLED", True)
+
+
+ROLE_DEFINITION_OPERATIONS = {
+    ROLE_DEFINITION_CREATED.event_type: RoleDefinitionAudit.OPERATIONS.created,
+    ROLE_DEFINITION_UPDATED.event_type: RoleDefinitionAudit.OPERATIONS.updated,
+    ROLE_DEFINITION_DELETED.event_type: RoleDefinitionAudit.OPERATIONS.deleted,
+}
+
+
+@receiver(ROLE_DEFINITION_CREATED)
+@receiver(ROLE_DEFINITION_UPDATED)
+@receiver(ROLE_DEFINITION_DELETED)
+def create_audit_record_on_role_definition_change(sender, role_definition, **kwargs):  # pylint: disable=unused-argument
+    """
+    Create an audit record when a custom role is created, updated or deleted (ADR 0037).
+
+    The event type gives the operation, so the payload does not carry it.
+
+    Args:
+        sender: The sender of the signal.
+        role_definition: RoleDefinitionEventData carrying the change ID, role, changes and actor.
+        **kwargs: Additional keyword arguments from the signal, including ``signal`` and ``metadata``.
+    """
+    if not audit_records_enabled():
+        return
+    try:
+        RoleDefinitionAudit.objects.create(
+            operation=ROLE_DEFINITION_OPERATIONS[kwargs["signal"].event_type],
+            change_id=role_definition.change_id,
+            role=role_definition.role,
+            changes=json.loads(role_definition.changes),
+            actor_id=role_definition.actor_id,
+            timestamp=kwargs["metadata"].time,
+        )
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        logger.exception(
+            "Error creating audit record for role definition change: %s",
             exc,
         )
