@@ -249,7 +249,7 @@ class CreateCustomRoleSerializer(serializers.Serializer):  # pylint: disable=abs
     """
 
     display_name = StrictCharField()
-    description = serializers.CharField(required=False, default="", allow_blank=True, max_length=500)
+    description = serializers.CharField(required=False, default="", allow_blank=True)
     scope_types = serializers.ListField(
         child=serializers.ChoiceField(choices=ScopesTypeField.values()),
         min_length=1,
@@ -268,7 +268,7 @@ class UpdateCustomRoleSerializer(serializers.Serializer):  # pylint: disable=abs
 
     FIXED_FIELDS = ("display_name", "scope_types")
 
-    description = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    description = serializers.CharField(required=False, allow_blank=True)
     permissions = serializers.ListField(child=serializers.CharField(), required=False)
 
     def validate(self, attrs: dict) -> dict:

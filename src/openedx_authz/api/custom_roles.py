@@ -26,7 +26,12 @@ from openedx_authz.api.exceptions import (
     StaticRoleError,
 )
 from openedx_authz.api.roles import get_role_assignments, unassign_role_from_subject_in_scope
-from openedx_authz.constants import CUSTOM_ROLE_ID_MAX_LENGTH, CUSTOM_ROLE_ID_PREFIX, DefinitionKind
+from openedx_authz.constants import (
+    CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH,
+    CUSTOM_ROLE_ID_MAX_LENGTH,
+    CUSTOM_ROLE_ID_PREFIX,
+    DefinitionKind,
+)
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.engine.policy import PolicyRow, PolicyStore, serialized_policy_update
 from openedx_authz.models.schema import AuthzPermissionDefinition, AuthzRoleDefinition, AuthzRolePermission
@@ -101,7 +106,7 @@ def create_custom_role(
     Args:
         display_name (str): The name shown to administrators. It is stored without surrounding
             whitespace, so names that differ only in it count as the same name.
-        description (str): Free text, which may be empty.
+        description (str): Free text of at most 500 characters, which may be empty.
         scope_type (str): The resource type the role applies to (e.g., ``course-v1`` or ``lib``).
         permissions (Sequence[str]): Complete IDs of the permissions the role grants. Each must
             exist and support the scope type.
@@ -111,10 +116,11 @@ def create_custom_role(
 
     Raises:
         InvalidCustomRoleError: If an argument has the wrong type, the name is blank or too long,
-            or the permissions are empty, unknown, hidden or do not support the scope type.
+            the description is too long, or the permissions are empty, unknown, hidden or do not
+            support the scope type.
         CustomRoleNameTakenError: If another role that has not been removed uses the name.
     """
-    _validate_text("description", description)
+    _validate_description(description)
     _validate_text("scope type", scope_type)
     display_name = _clean_display_name(display_name)
     with _writing_custom_roles() as policy_store:
@@ -168,7 +174,8 @@ def update_custom_role(
 
     Args:
         role_id (str): The ID of the custom role.
-        description (str | None): The new description, or ``None`` to keep the current one.
+        description (str | None): The new description of at most 500 characters, or ``None`` to
+            keep the current one.
         permissions (Sequence[str] | None): The complete new list of visible permission IDs, or
             ``None`` to keep the current ones.
 
@@ -178,13 +185,14 @@ def update_custom_role(
     Raises:
         CustomRoleNotFoundError: If there is no such custom role, or it was removed.
         StaticRoleError: If the role is a static role.
-        InvalidCustomRoleError: If nothing is given to change, an argument has the wrong type, or
-            the permissions are empty, unknown, hidden or unsupported by the role.
+        InvalidCustomRoleError: If nothing is given to change, an argument has the wrong type, the
+            description is too long, or the permissions are empty, unknown, hidden or unsupported
+            by the role.
     """
     if description is None and permissions is None:
         raise InvalidCustomRoleError("Give a description or permissions to change.")
     if description is not None:
-        _validate_text("description", description)
+        _validate_description(description)
     with _writing_custom_roles() as policy_store:
         role = _get_active_custom_role(role_id)
         if permissions is not None:
@@ -249,6 +257,15 @@ def _validate_text(field: str, value: object) -> None:
     """Reject a value that is not a string, so a missing field is reported instead of failing in the database."""
     if not isinstance(value, str):
         raise InvalidCustomRoleError(f"The {field} must be a string.")
+
+
+def _validate_description(description: object) -> None:
+    """Reject a description that is not a string or is longer than the custom role limit."""
+    _validate_text("description", description)
+    if len(description) > CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH:
+        raise InvalidCustomRoleError(
+            f"The description cannot be longer than {CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH} characters."
+        )
 
 
 def _validate_permission_ids(permission_ids: object) -> None:

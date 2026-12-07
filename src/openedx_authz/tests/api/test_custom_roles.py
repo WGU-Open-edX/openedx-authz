@@ -32,7 +32,7 @@ from openedx_authz.api.exceptions import (
     StaticRoleError,
 )
 from openedx_authz.api.roles import assign_role_to_subject_in_scope
-from openedx_authz.constants import CUSTOM_ROLE_ID_MAX_LENGTH, DefinitionKind
+from openedx_authz.constants import CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH, CUSTOM_ROLE_ID_MAX_LENGTH, DefinitionKind
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.engine.policy import PolicyRow, PolicyStore
 from openedx_authz.engine.schema.pipeline import SchemaPipeline
@@ -269,6 +269,7 @@ class TestCreateCustomRole(CustomRoleTestCase):
     @data(
         ({"display_name": "   "},),
         ({"display_name": "x" * 256},),
+        ({"description": "x" * (CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH + 1)},),
         ({"permissions": []},),
         ({"permissions": ["content_libraries.does_not_exist"]},),
         ({"permissions": [VIEW_COURSE]},),
@@ -295,6 +296,14 @@ class TestCreateCustomRole(CustomRoleTestCase):
 
         self.assertFalse(AuthzRoleDefinition.objects.user_defined().exists())
         self.assertEqual(self.enforcer.get_policy(), policy_before)
+
+    def test_description_at_the_length_limit_is_stored(self):
+        """A description as long as the limit allows is stored whole."""
+        description = "x" * CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH
+
+        role = create_custom_role("Designer", description, LIBRARY_SCOPE_TYPE, [VIEW_LIBRARY])
+
+        self.assertEqual(AuthzRoleDefinition.objects.get(pk=role.pk).description, description)
 
     def test_single_permission_string_is_rejected_as_a_whole(self):
         """A bare string is reported as the wrong type, not split into one unknown ID per character."""
@@ -544,6 +553,15 @@ class TestUpdateCustomRole(CustomRoleTestCase):
 
         with self.assertRaises(InvalidCustomRoleError):
             update_custom_role(role.role_id, description=42)
+
+        self.assertEqual(AuthzRoleDefinition.objects.get(pk=role.pk).description, "Original")
+
+    def test_description_over_the_length_limit_is_rejected(self):
+        """A description longer than the limit raises, and the role keeps its description."""
+        role = create_custom_role("Designer", "Original", LIBRARY_SCOPE_TYPE, [VIEW_LIBRARY])
+
+        with self.assertRaisesRegex(InvalidCustomRoleError, "description cannot be longer than"):
+            update_custom_role(role.role_id, description="x" * (CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH + 1))
 
         self.assertEqual(AuthzRoleDefinition.objects.get(pk=role.pk).description, "Original")
 
