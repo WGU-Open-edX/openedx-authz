@@ -29,6 +29,7 @@ from openedx_authz.api.exceptions import (
     CustomRoleNameTakenError,
     CustomRoleNotFoundError,
     InvalidCustomRoleError,
+    MissingPermissionDependenciesError,
     StaticRoleError,
 )
 from openedx_authz.api.roles import assign_role_to_subject_in_scope
@@ -55,6 +56,7 @@ from openedx_authz.tests.test_utils import (
 
 VIEW_LIBRARY = "content_libraries.view_library"
 EDIT_LIBRARY_CONTENT = "content_libraries.edit_library_content"
+DELETE_LIBRARY = "content_libraries.delete_library"
 VIEW_LIBRARY_TEAM = "content_libraries.view_library_team"
 VIEW_COURSE = "courses.view_course"
 HIDDEN_CATEGORY_PERMISSION = "courses.legacy_beta_tester_permissions"
@@ -326,6 +328,42 @@ class TestCreateCustomRole(CustomRoleTestCase):
 
         self.assertFalse(AuthzRoleDefinition.objects.user_defined().exists())
 
+    def test_permissions_with_all_their_dependencies_are_granted(self):
+        """A set that includes every direct and indirect dependency creates the role with each grant."""
+        role = self.create_role(permissions=[DELETE_LIBRARY, EDIT_LIBRARY_CONTENT, VIEW_LIBRARY])
+
+        self.assertCountEqual(
+            AuthzRolePermission.objects.filter(role=role).values_list("permission__name", flat=True),
+            ["delete_library", "edit_library_content", "view_library"],
+        )
+
+    @data(
+        ([EDIT_LIBRARY_CONTENT], {EDIT_LIBRARY_CONTENT: (VIEW_LIBRARY,)}),
+        ([DELETE_LIBRARY, VIEW_LIBRARY], {DELETE_LIBRARY: (EDIT_LIBRARY_CONTENT,)}),
+        (
+            [DELETE_LIBRARY, EDIT_LIBRARY_CONTENT],
+            {DELETE_LIBRARY: (VIEW_LIBRARY,), EDIT_LIBRARY_CONTENT: (VIEW_LIBRARY,)},
+        ),
+        ([DELETE_LIBRARY], {DELETE_LIBRARY: (EDIT_LIBRARY_CONTENT, VIEW_LIBRARY)}),
+    )
+    @unpack
+    def test_missing_dependencies_are_rejected(self, permissions, expected_missing):
+        """A set without a direct or indirect dependency names what each permission misses and creates nothing.
+
+        ``delete_library`` depends on ``edit_library_content``, which depends on ``view_library``,
+        so ``view_library`` is an indirect dependency of ``delete_library``.
+        """
+        policy_before = self.enforcer.get_policy()
+
+        with self.assertRaises(MissingPermissionDependenciesError) as raised:
+            self.create_role(permissions=permissions)
+
+        self.assertEqual(raised.exception.missing, expected_missing)
+        self.assertFalse(AuthzRoleDefinition.objects.user_defined().exists())
+        self.assertFalse(AuthzRolePermission.objects.user_defined().exists())
+        self.assertFalse(self.stored_policy_rows("custom_designer").exists())
+        self.assertEqual(self.enforcer.get_policy(), policy_before)
+
     def test_failure_while_writing_policy_rolls_everything_back(self):
         """A failure after the first policy row leaves no definition, grant or policy row behind."""
         real_add = PolicyStore.add_policy_row
@@ -465,7 +503,7 @@ class TestUpdateCustomRole(CustomRoleTestCase):
         self.assertEqual(updated.description, "New description")
         self.assertEqual(self.enforcer.get_policy(), policy_before)
 
-    @data({"description": "New description"}, {"permissions": [EDIT_LIBRARY_CONTENT]})
+    @data({"description": "New description"}, {"permissions": [VIEW_LIBRARY_TEAM]})
     def test_any_edit_sets_updated_at(self, changes):
         """Editing only the description or only the permissions both record when the role changed."""
         role = self.create_role(permissions=[VIEW_LIBRARY])
@@ -480,7 +518,7 @@ class TestUpdateCustomRole(CustomRoleTestCase):
         """Editing keeps the identity of the role, so its assignments stay valid."""
         role = self.create_role("Designer")
 
-        update_custom_role(role.role_id, description="x", permissions=[EDIT_LIBRARY_CONTENT])
+        update_custom_role(role.role_id, description="x", permissions=[VIEW_LIBRARY_TEAM])
 
         stored = AuthzRoleDefinition.objects.get(pk=role.pk)
         self.assertEqual((stored.role_id, stored.display_name, stored.scopes), ("custom_designer", "Designer", ["lib"]))
@@ -514,10 +552,10 @@ class TestUpdateCustomRole(CustomRoleTestCase):
         """Replacing the permissions keeps a grant hidden after the role got it and drops the visible ones left out.
 
         The hidden permission is in a different category from the others, so hiding its category
-        leaves them visible. None of the permissions depend on another, so each check reflects
-        only its own grant.
+        leaves them visible. None of the permissions left after the edit depend on another, so each
+        check reflects only its own grant.
         """
-        role = self.create_role(permissions=[VIEW_LIBRARY_TEAM, EDIT_LIBRARY_CONTENT])
+        role = self.create_role(permissions=[VIEW_LIBRARY_TEAM, VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
         self.assign(role)
         self.hide_permission(VIEW_LIBRARY_TEAM, whole_category=whole_category)
 
@@ -534,6 +572,75 @@ class TestUpdateCustomRole(CustomRoleTestCase):
             self.stored_policy_rows(role.role_id).values_list("v1", flat=True),
             [make_action_key(VIEW_LIBRARY_TEAM), make_action_key(VIEW_LIBRARY)],
         )
+
+    @data(
+        ([EDIT_LIBRARY_CONTENT], {EDIT_LIBRARY_CONTENT: (VIEW_LIBRARY,)}),
+        ([DELETE_LIBRARY, VIEW_LIBRARY], {DELETE_LIBRARY: (EDIT_LIBRARY_CONTENT,)}),
+    )
+    @unpack
+    def test_edit_that_leaves_out_a_dependency_is_rejected(self, permissions, expected_missing):
+        """Dropping a dependency that another permission still needs names it and leaves the role unchanged.
+
+        The first case drops a direct dependency of ``edit_library_content``; the second drops
+        ``edit_library_content``, which ``delete_library`` needs directly.
+        """
+        role = self.create_role(permissions=[DELETE_LIBRARY, EDIT_LIBRARY_CONTENT, VIEW_LIBRARY])
+        policy_before = self.enforcer.get_policy()
+
+        with self.assertRaises(MissingPermissionDependenciesError) as raised:
+            update_custom_role(role.role_id, description="New description", permissions=permissions)
+
+        self.assertEqual(raised.exception.missing, expected_missing)
+        self.assertEqual(self.enforcer.get_policy(), policy_before)
+        self.assertEqual(AuthzRoleDefinition.objects.get(pk=role.pk).description, "")
+        self.assertEqual(AuthzRolePermission.objects.filter(role=role).count(), 3)
+
+    def test_edit_that_adds_a_permission_without_its_dependencies_is_rejected(self):
+        """Adding a permission whose dependency the role does not grant names it and leaves the role unchanged."""
+        role = self.create_role(permissions=[VIEW_LIBRARY])
+
+        with self.assertRaises(MissingPermissionDependenciesError) as raised:
+            update_custom_role(role.role_id, permissions=[VIEW_LIBRARY, DELETE_LIBRARY])
+
+        self.assertEqual(raised.exception.missing, {DELETE_LIBRARY: (EDIT_LIBRARY_CONTENT,)})
+        self.assertEqual(
+            list(AuthzRolePermission.objects.filter(role=role).values_list("permission__name", flat=True)),
+            ["view_library"],
+        )
+
+    def test_kept_hidden_permission_counts_as_a_granted_dependency(self):
+        """A hidden permission the role keeps satisfies the dependency of a permission the client sends.
+
+        The client cannot send the hidden permission, so without counting it the role could never
+        keep the permissions that depend on it.
+        """
+        role = self.create_role(permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+        self.hide_permission(VIEW_LIBRARY, whole_category=False)
+
+        update_custom_role(role.role_id, permissions=[EDIT_LIBRARY_CONTENT, DELETE_LIBRARY])
+
+        self.assertCountEqual(
+            AuthzRolePermission.objects.filter(role=role).values_list("permission__name", flat=True),
+            ["view_library", "edit_library_content", "delete_library"],
+        )
+
+    def test_dependencies_of_a_kept_hidden_permission_are_not_checked(self):
+        """An edit may drop a visible permission that only a kept hidden permission depends on.
+
+        The client cannot see the hidden permission, so it could not fix an error about it. The
+        hidden permission's ``g2`` row still grants the dropped dependency to the role's holders.
+        """
+        role = self.create_role(permissions=[VIEW_LIBRARY, EDIT_LIBRARY_CONTENT])
+        self.assign(role)
+        self.hide_permission(EDIT_LIBRARY_CONTENT, whole_category=False)
+
+        update_custom_role(role.role_id, permissions=[VIEW_LIBRARY_TEAM])
+
+        self.assertCountEqual(
+            AuthzRolePermission.objects.filter(role=role).values_list("permission__name", flat=True),
+            ["edit_library_content", "view_library_team"],
+        )
+        self.assertTrue(self.is_allowed(VIEW_LIBRARY))
 
     def test_permission_hidden_after_granting_cannot_be_sent(self):
         """Sending a hidden permission is rejected even when the role already grants it, and nothing changes."""

@@ -43,13 +43,17 @@ Added
 * Added ``POST /api/authz/v1/roles/`` to create a custom role for one resource type (ADR 0036).
   Only staff and superusers can call it. A display name used by another role returns 409, and any
   other invalid request returns 400. It returns the new role in the format of the role list.
-  Permission dependencies are not checked yet; that check needs dependencies stored in the schema.
+  Permissions that leave out a direct or indirect dependency of another permission in the request
+  return 400 with ``missing_dependencies``, which maps each permission to the dependencies it is
+  missing; the server does not add them (ADR 0036 §7). ``create_custom_role`` and
+  ``update_custom_role`` raise ``MissingPermissionDependenciesError`` in that case.
 * Added ``PATCH /api/authz/v1/roles/<role_id>/`` to change the description or the permissions of a
   custom role (ADR 0036). ``permissions`` replaces the visible permissions; hidden permissions the
   role already grants are kept (ADR 0038). Only staff and superusers can call it. Sending
   ``display_name`` or ``scope_types``, or editing a static role, returns 400, and a role that does
   not exist or was removed returns 404. It returns the role in the format of the role list.
-  Permission dependencies are not checked yet, as for create.
+  Permission dependencies are checked as for create, including an edit that removes a dependency
+  another permission still needs. Hidden permissions the role keeps count as granted.
 * Added ``GET /api/authz/v1/roles/<role_id>/`` to read one role, static or custom, in the format
   of the role list (ADR 0036). The caller needs the permission to list the roles of one of the
   role's resource types (``courses.view_course_team`` or ``content_libraries.view_library_team``);

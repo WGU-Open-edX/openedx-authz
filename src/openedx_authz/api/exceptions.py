@@ -10,6 +10,7 @@ __all__ = [
     "CustomRoleNameTakenError",
     "CustomRoleNotFoundError",
     "InvalidCustomRoleError",
+    "MissingPermissionDependenciesError",
     "RoleNotFoundError",
     "StaticRoleError",
 ]
@@ -33,6 +34,21 @@ class StaticRoleError(CustomRoleError):
 
 class InvalidCustomRoleError(CustomRoleError):
     """The requested name or permissions cannot make a valid custom role."""
+
+
+class MissingPermissionDependenciesError(InvalidCustomRoleError):
+    """The permissions leave out a direct or indirect dependency of another permission in the set (ADR 0036 §7)."""
+
+    def __init__(self, missing: dict[str, tuple[str, ...]]) -> None:
+        """Keep the missing dependencies so callers can report which permissions need which.
+
+        Args:
+            missing (dict[str, tuple[str, ...]]): Each permission with missing dependencies,
+                mapped to the IDs of the dependencies it is missing.
+        """
+        details = "; ".join(f"{permission_id} needs {', '.join(absent)}" for permission_id, absent in missing.items())
+        super().__init__(f"Permissions are missing their dependencies: {details}.")
+        self.missing = missing
 
 
 class CustomRoleNameTakenError(CustomRoleError):

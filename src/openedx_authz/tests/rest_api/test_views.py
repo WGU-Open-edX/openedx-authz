@@ -36,6 +36,7 @@ from openedx_authz.authz import (
     COURSES_LEGACY_BETA_TESTER_PERMISSIONS,
     COURSES_MANAGE_COURSE_TEAM,
     COURSES_VIEW_COURSE,
+    DELETE_LIBRARY,
     EDIT_LIBRARY_CONTENT,
     LIBRARY_ADMIN,
     LIBRARY_AUTHOR,
@@ -2112,6 +2113,23 @@ class TestRoleListViewCreate(CustomRoleViewTestMixin):
         self.assertIn(expected_in_message, response.data["message"])
         self.assert_no_custom_role_created()
 
+    def test_missing_dependencies_are_listed(self):
+        """Test creating a role whose permissions leave out a direct and an indirect dependency (ADR 0036 §7).
+
+        Expected result:
+            - Returns 400 BAD REQUEST with ``missing_dependencies`` mapping each permission to what it misses
+            - No role is created
+        """
+        response = self.post_role(permissions=[DELETE_LIBRARY.identifier])
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["missing_dependencies"],
+            {DELETE_LIBRARY.identifier: [EDIT_LIBRARY_CONTENT.identifier, VIEW_LIBRARY.identifier]},
+        )
+        self.assertIn(DELETE_LIBRARY.identifier, response.data["message"])
+        self.assert_no_custom_role_created()
+
     def test_name_of_a_static_role_is_taken(self):
         """Test reusing the stored name of a static role with a different case.
 
@@ -2431,17 +2449,30 @@ class TestRoleDetailViewUpdate(CustomRoleViewTestMixin):
             - Returns 200 OK with the new description and only the new permissions
             - Both changes are stored
         """
-        response = self.patch_role({"description": "Edits libraries", "permissions": [EDIT_LIBRARY_CONTENT.identifier]})
+        response = self.patch_role({"description": "Edits libraries", "permissions": [VIEW_LIBRARY_TEAM.identifier]})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             (response.data["description"], response.data["permissions"]),
-            ("Edits libraries", [EDIT_LIBRARY_CONTENT.identifier]),
+            ("Edits libraries", [VIEW_LIBRARY_TEAM.identifier]),
         )
         self.assertEqual(AuthzRoleDefinition.objects.get(pk=self.role.pk).description, "Edits libraries")
+        self.assertEqual(api.get_role_catalog_entry(self.role.role_id)["permissions"], [VIEW_LIBRARY_TEAM.identifier])
+
+    def test_missing_dependencies_are_listed(self):
+        """Test an edit that drops a dependency another sent permission still needs (ADR 0036 §7).
+
+        Expected result:
+            - Returns 400 BAD REQUEST with ``missing_dependencies`` mapping the permission to what it misses
+            - The role is unchanged, including the description sent with the permissions
+        """
+        response = self.patch_role({"description": "Edits libraries", "permissions": [EDIT_LIBRARY_CONTENT.identifier]})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
-            api.get_role_catalog_entry(self.role.role_id)["permissions"], [EDIT_LIBRARY_CONTENT.identifier]
+            response.data["missing_dependencies"], {EDIT_LIBRARY_CONTENT.identifier: [VIEW_LIBRARY.identifier]}
         )
+        self.assert_role_unchanged()
 
     def test_user_count_counts_holders(self):
         """Test that the returned role counts its users, not its assignments.

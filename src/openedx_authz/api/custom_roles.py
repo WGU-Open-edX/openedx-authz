@@ -23,6 +23,7 @@ from openedx_authz.api.exceptions import (
     CustomRoleNameTakenError,
     CustomRoleNotFoundError,
     InvalidCustomRoleError,
+    MissingPermissionDependenciesError,
     StaticRoleError,
 )
 from openedx_authz.api.roles import get_role_assignments, unassign_role_from_subject_in_scope
@@ -34,7 +35,13 @@ from openedx_authz.constants import (
 )
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.engine.policy import PolicyRow, PolicyStore, serialized_policy_update
-from openedx_authz.models.schema import AuthzPermissionDefinition, AuthzRoleDefinition, AuthzRolePermission
+from openedx_authz.engine.schema.dependencies import missing_dependencies
+from openedx_authz.models.schema import (
+    AuthzPermissionDefinition,
+    AuthzPermissionDependency,
+    AuthzRoleDefinition,
+    AuthzRolePermission,
+)
 
 __all__ = [
     "create_custom_role",
@@ -118,6 +125,8 @@ def create_custom_role(
         InvalidCustomRoleError: If an argument has the wrong type, the name is blank or too long,
             the description is too long, or the permissions are empty, unknown, hidden or do not
             support the scope type.
+        MissingPermissionDependenciesError: If the permissions leave out a direct or indirect
+            dependency of another permission in the list.
         CustomRoleNameTakenError: If another role that has not been removed uses the name.
     """
     _validate_description(description)
@@ -126,6 +135,7 @@ def create_custom_role(
     with _writing_custom_roles() as policy_store:
         _check_display_name_is_free(display_name)
         resolved = _resolve_permissions(permissions, [scope_type])
+        _check_dependencies(resolved)
         role = AuthzRoleDefinition.objects.create(
             role_id=build_custom_role_id(display_name, _taken_role_ids()),
             display_name=display_name,
@@ -188,6 +198,9 @@ def update_custom_role(
         InvalidCustomRoleError: If nothing is given to change, an argument has the wrong type, the
             description is too long, or the permissions are empty, unknown, hidden or unsupported
             by the role.
+        MissingPermissionDependenciesError: If the permissions leave out a direct or indirect
+            dependency of another permission in the list. Hidden permissions the role keeps count
+            as granted.
     """
     if description is None and permissions is None:
         raise InvalidCustomRoleError("Give a description or permissions to change.")
@@ -196,7 +209,9 @@ def update_custom_role(
     with _writing_custom_roles() as policy_store:
         role = _get_active_custom_role(role_id)
         if permissions is not None:
-            _replace_grants(policy_store, role, _resolve_permissions(permissions, role.scopes))
+            resolved = _resolve_permissions(permissions, role.scopes)
+            _check_dependencies(resolved, kept_hidden=_hidden_grants(role))
+            _replace_grants(policy_store, role, resolved)
         if description is not None:
             role.description = description
         role.save(update_fields=["description", "updated_at"])
@@ -365,6 +380,30 @@ def _resolve_permissions(permission_ids: Sequence[str], scope_types: Sequence[st
             f"Permissions that do not support {', '.join(scope_types)}: {', '.join(unsupported)}."
         )
     return [found[pid] for pid in requested]
+
+
+def _hidden_grants(role: AuthzRoleDefinition) -> set[str]:
+    """Return the IDs of the hidden permissions the role grants, which an edit keeps (ADR 0038)."""
+    return {
+        grant.permission.identifier
+        for grant in role.role_permissions.exclude(
+            permission__in=AuthzPermissionDefinition.objects.visible()
+        ).select_related("permission")
+    }
+
+
+def _check_dependencies(permissions: Sequence[AuthzPermissionDefinition], kept_hidden: Collection[str] = ()) -> None:
+    """Reject permissions that leave out a direct or indirect dependency of one of them (ADR 0036 §7).
+
+    The server does not add the missing dependencies. Hidden permissions the role keeps count as
+    granted, but their own dependencies are not checked: clients cannot see them, so they could
+    not fix the request, and the ``g2`` rows still grant those dependencies.
+    """
+    requested = {permission.identifier for permission in permissions}
+    missing = missing_dependencies(requested | set(kept_hidden), AuthzPermissionDependency.objects.dependency_map())
+    missing = {permission_id: absent for permission_id, absent in missing.items() if permission_id in requested}
+    if missing:
+        raise MissingPermissionDependenciesError(missing)
 
 
 def _replace_grants(

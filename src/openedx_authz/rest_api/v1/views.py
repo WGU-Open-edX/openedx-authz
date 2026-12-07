@@ -102,6 +102,27 @@ def add_user_count(role_entry: dict, username: str) -> dict:
     return {**role_entry, "user_count": user_counts.get(role_entry["role"], 0)}
 
 
+def missing_dependencies_response(exc: api.MissingPermissionDependenciesError) -> Response:
+    """Return the 400 for a permission set that leaves out dependencies (ADR 0036 §7).
+
+    Next to the message, ``missing_dependencies`` maps each permission to the dependencies it is
+    missing, so a client can point at the permissions to add without parsing the message.
+
+    Args:
+        exc (MissingPermissionDependenciesError): The error raised by the custom role API.
+
+    Returns:
+        Response: The 400 response.
+    """
+    return Response(
+        data={
+            "message": str(exc),
+            "missing_dependencies": {permission_id: list(absent) for permission_id, absent in exc.missing.items()},
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
 @view_auth_classes()
 class PermissionValidationMeView(APIView):
     """
@@ -491,10 +512,13 @@ class RoleListView(APIView):
     - display_name (Required): Unique among the roles that have not been removed, ignoring case
     - description (Optional): Free text of at most 500 characters, which may be empty
     - scope_types (Required): The role's resource type, as a one-item list: ``["course-v1"]`` or ``["lib"]``
-    - permissions (Required): Ids of at least one permission that supports the resource type
+    - permissions (Required): Ids of at least one permission that supports the resource type,
+      including every direct and indirect dependency of each one (``all_depends_on``)
 
     POST returns 201 with the new role, in the format of an item of ``results``. A taken display
-    name returns 409; any other invalid request returns 400.
+    name returns 409; any other invalid request returns 400. When permissions leave out
+    dependencies, the 400 adds ``missing_dependencies``, which maps each permission to the sorted
+    ids of the dependencies it is missing. The server does not add them.
 
     **Authentication and Permissions**
 
@@ -582,7 +606,7 @@ class RoleListView(APIView):
         body=CreateCustomRoleSerializer,
         responses={
             status.HTTP_201_CREATED: RoleCatalogRoleSerializer,
-            status.HTTP_400_BAD_REQUEST: "The request data is invalid",
+            status.HTTP_400_BAD_REQUEST: "The request data is invalid, or the permissions leave out dependencies",
             status.HTTP_401_UNAUTHORIZED: "The user is not authenticated",
             status.HTTP_403_FORBIDDEN: "The user is neither staff nor a superuser",
             status.HTTP_409_CONFLICT: "Another role already uses the display name",
@@ -599,6 +623,8 @@ class RoleListView(APIView):
                 scope_type=serializer.validated_data["scope_types"][0],
                 permissions=serializer.validated_data["permissions"],
             )
+        except api.MissingPermissionDependenciesError as exc:
+            return missing_dependencies_response(exc)
         except api.InvalidCustomRoleError as exc:
             return Response(data={"message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except api.CustomRoleNameTakenError as exc:
@@ -625,10 +651,12 @@ class RoleDetailView(APIView):
 
     - description (Optional): Free text of at most 500 characters, which may be empty
     - permissions (Optional): Ids of at least one permission that supports the role's resource type.
-      Replaces the visible permissions. Hidden permissions the role already grants are kept.
+      Replaces the visible permissions. Hidden permissions the role already grants are kept, and
+      count as granted when dependencies are checked.
 
     At least one of the fields is required. ``display_name`` and ``scope_types`` cannot change, and
-    a request that sends either one returns 400.
+    a request that sends either one returns 400. Permissions that leave out a direct or indirect
+    dependency return 400 with ``missing_dependencies``, as for ``POST /api/authz/v1/roles/``.
 
     **Query Parameters (DELETE)**
 
@@ -681,7 +709,8 @@ class RoleDetailView(APIView):
         body=UpdateCustomRoleSerializer,
         responses={
             status.HTTP_200_OK: RoleCatalogRoleSerializer,
-            status.HTTP_400_BAD_REQUEST: "The request data is invalid, or the role is a static role",
+            status.HTTP_400_BAD_REQUEST: "The request data is invalid, the permissions leave out dependencies, "
+            "or the role is a static role",
             status.HTTP_401_UNAUTHORIZED: "The user is not authenticated",
             status.HTTP_403_FORBIDDEN: "The user is neither staff nor a superuser",
             status.HTTP_404_NOT_FOUND: "There is no such role, or it was removed",
@@ -695,6 +724,8 @@ class RoleDetailView(APIView):
             api.update_custom_role(role_id, **serializer.validated_data)
         except api.CustomRoleNotFoundError as exc:
             return Response(data={"message": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        except api.MissingPermissionDependenciesError as exc:
+            return missing_dependencies_response(exc)
         except (api.InvalidCustomRoleError, api.StaticRoleError) as exc:
             return Response(data={"message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         role_entry = get_role_entry(role_id, request.user.username)
