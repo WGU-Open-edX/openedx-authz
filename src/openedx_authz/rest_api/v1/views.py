@@ -489,7 +489,7 @@ class RoleListView(APIView):
     **Request Body (POST)**
 
     - display_name (Required): Unique among the roles that have not been removed, ignoring case
-    - description (Optional): Free text, which may be empty
+    - description (Optional): Free text of at most 500 characters, which may be empty
     - scope_types (Required): The role's resource type, as a one-item list: ``["course-v1"]`` or ``["lib"]``
     - permissions (Required): Ids of at least one permission that supports the resource type
 
@@ -623,7 +623,7 @@ class RoleDetailView(APIView):
 
     **Request Body (PATCH)**
 
-    - description (Optional): Free text, which may be empty
+    - description (Optional): Free text of at most 500 characters, which may be empty
     - permissions (Optional): Ids of at least one permission that supports the role's resource type.
       Replaces the visible permissions. Hidden permissions the role already grants are kept.
 

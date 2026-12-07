@@ -50,6 +50,7 @@ from dataclasses import dataclass, field
 from crum import get_current_user
 from django.db import transaction
 from django.db.models import QuerySet
+from django.db.models.functions import Now
 from openedx_events.authz.data import RoleAssignmentData as RoleAssignmentEventData
 from openedx_events.authz.signals import ROLE_ASSIGNMENT_DELETED
 
@@ -525,14 +526,18 @@ class SchemaApplier:
         """Remove the unlinked custom role grants and their ``p`` rows (ADR 0035 §5).
 
         Must run before the definitions are pruned, because deleting a permission definition
-        cascades to every grant of it.
+        cascades to every grant of it. Each role that loses a grant has its ``updated_at`` set
+        to the database time, since a permission change is a change to the role (ADR 0036).
         """
         grants = list(self._unlinked_custom_grants(schema))
+        affected_role_pks = set()
         for grant in grants:
+            affected_role_pks.add(grant.role_id)
             policy_store.remove_policy_row(
                 PolicyRow.from_grant(grant.role.role_id, grant.permission.identifier, grant.scope)
             )
         schema_models.AuthzRolePermission.objects.filter(pk__in=[grant.pk for grant in grants]).delete()
+        schema_models.AuthzRoleDefinition.objects.filter(pk__in=affected_role_pks).update(updated_at=Now())
 
     @staticmethod
     def _row_sort_key(row: PolicyRow) -> tuple[str, str, str, str]:

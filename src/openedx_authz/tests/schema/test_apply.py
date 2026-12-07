@@ -15,11 +15,13 @@ Three layers are exercised:
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest import mock
 
 import pytest
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
 from openedx_authz.api.catalog import get_role_catalog
 from openedx_authz.constants import DefinitionKind
@@ -705,6 +707,18 @@ class TestCustomRoles:
 
         roles = {item["role"]: item for item in get_role_catalog(["course-v1"])}
         assert roles["custom_designer"]["permissions"] == []
+
+    def test_drop_updates_only_the_affected_roles_timestamp(self):
+        """A role that loses a grant records the change; a role whose grants all stay keeps its timestamp."""
+        enforcer = self._seeded_enforcer(custom_permissions=("courses.view_course", "courses.manage_tags"))
+        _add_custom_role(enforcer, role_id="custom_reviewer", permissions=("courses.view_course",))
+        earlier = timezone.now() - timedelta(days=1)
+        AuthzRoleDefinition.objects.user_defined().update(updated_at=earlier)
+
+        _apply(enforcer, _without_permission("manage_tags"), drop_custom_role_permissions=True)
+
+        assert AuthzRoleDefinition.objects.get(role_id="custom_designer").updated_at > earlier
+        assert AuthzRoleDefinition.objects.get(role_id="custom_reviewer").updated_at == earlier
 
 
 @pytest.mark.django_db

@@ -45,7 +45,7 @@ from openedx_authz.authz import (
     VIEW_LIBRARY,
     VIEW_LIBRARY_TEAM,
 )
-from openedx_authz.constants import DefinitionKind
+from openedx_authz.constants import CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH, DefinitionKind
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.models.schema import (
     AuthzPermissionCategory,
@@ -2049,6 +2049,31 @@ class TestRoleListViewCreate(CustomRoleViewTestMixin):
         self.assertIn(field, response.data)
         self.assert_no_custom_role_created()
 
+    def test_description_at_the_length_limit_is_stored(self):
+        """Test a description at the length limit.
+
+        Expected result:
+            - Returns 201 CREATED and the full description is stored
+        """
+        description = "x" * CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH
+
+        response = self.post_role(description=description)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(AuthzRoleDefinition.objects.get(role_id="custom_library_designer").description, description)
+
+    def test_description_over_the_length_limit_is_rejected(self):
+        """Test a description just over the length limit.
+
+        Expected result:
+            - Returns 400 BAD REQUEST explaining the limit, and no role is created
+        """
+        response = self.post_role(description="x" * (CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH + 1))
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("description cannot be longer than", response.data["message"])
+        self.assert_no_custom_role_created()
+
     @data("display_name", "scope_types", "permissions")
     def test_missing_required_field_is_rejected(self, field):
         """Test requests that leave out a required field.
@@ -2340,6 +2365,31 @@ class TestRoleDetailViewUpdate(CustomRoleViewTestMixin):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(AuthzRoleDefinition.objects.get(pk=self.role.pk).description, "")
+
+    def test_description_at_the_length_limit_is_stored(self):
+        """Test a description at the length limit.
+
+        Expected result:
+            - Returns 200 OK and the full description is stored
+        """
+        description = "x" * CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH
+
+        response = self.patch_role({"description": description})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(AuthzRoleDefinition.objects.get(pk=self.role.pk).description, description)
+
+    def test_description_over_the_length_limit_is_rejected(self):
+        """Test a description just over the length limit.
+
+        Expected result:
+            - Returns 400 BAD REQUEST explaining the limit, and the role is unchanged
+        """
+        response = self.patch_role({"description": "x" * (CUSTOM_ROLE_DESCRIPTION_MAX_LENGTH + 1)})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("description cannot be longer than", response.data["message"])
+        self.assert_role_unchanged()
 
     def test_permissions_are_replaced_for_holders(self):
         """Test replacing the permissions of a role that is assigned.
