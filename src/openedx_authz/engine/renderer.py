@@ -537,8 +537,7 @@ class SchemaApplier:
                 PolicyRow.from_grant(grant.role.role_id, grant.permission.identifier, grant.scope)
             )
         schema_models.AuthzRolePermission.objects.filter(pk__in=[grant.pk for grant in grants]).delete()
-        if affected_role_pks:
-            schema_models.AuthzRoleDefinition.objects.filter(pk__in=affected_role_pks).update(updated_at=Now())
+        schema_models.AuthzRoleDefinition.objects.filter(pk__in=affected_role_pks).update(updated_at=Now())
 
     @staticmethod
     def _row_sort_key(row: PolicyRow) -> tuple[str, str, str, str]:
