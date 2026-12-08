@@ -110,6 +110,7 @@ class AuthzEnforcer:
         Returns:
             None
         """
+        cls._ensure_enforcer()
         if not cls._enforcer.is_auto_loading_running():
             cls._enforcer.start_auto_load_policy(auto_load_policy_interval)
 
@@ -129,7 +130,7 @@ class AuthzEnforcer:
         """Configure auto-save on the enforcer.
 
         This method ensures that auto-save is enabled or disabled based on
-        the auto_save_policy parameter.
+        the auto_save_policy parameter, creating the singleton enforcer if needed.
 
         Args:
             auto_save_policy: True to enable auto-save, False to disable
@@ -137,6 +138,7 @@ class AuthzEnforcer:
         Returns:
             None
         """
+        cls._ensure_enforcer()
         if cls.is_auto_save_enabled() != auto_save_policy:
             cls._enforcer.enable_auto_save(auto_save_policy)
 
@@ -195,11 +197,13 @@ class AuthzEnforcer:
 
         This method checks if the policy needs to be reloaded comparing
         the last load version with the version in the cache invalidation model,
-        and reloads it if necessary.
+        and reloads it if necessary. Creates and loads the singleton enforcer
+        if it does not exist yet.
 
         Returns:
             None
         """
+        cls._ensure_enforcer()
         last_version = cls._get_or_init_policy_version()
 
         if cls._last_policy_loaded_version is None or last_version != cls._last_policy_loaded_version:

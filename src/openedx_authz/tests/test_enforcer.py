@@ -10,6 +10,7 @@ import time
 from unittest import mock
 from uuid import uuid4
 
+from casbin import SyncedEnforcer
 from ddt import data as ddt_data
 from ddt import ddt
 from django.conf import settings
@@ -720,3 +721,81 @@ class TestEnforcerConcurrentInitialization(AuthzEnforcerTestMixin, TransactionTe
             AuthzEnforcer._last_policy_loaded_version,  # pylint: disable=protected-access
             PolicyCacheControl.get_version(),
         )
+
+    def _assert_loaded_singleton(self) -> None:
+        """Assert the singleton exists, holds the stored policy, and recorded the stored version."""
+        self.assertIsNotNone(AuthzEnforcer._enforcer)  # pylint: disable=protected-access
+        self.assertGreater(len(AuthzEnforcer._enforcer.get_policy()), 0)  # pylint: disable=protected-access
+        self.assertEqual(
+            AuthzEnforcer._last_policy_loaded_version,  # pylint: disable=protected-access
+            PolicyCacheControl.get_version(),
+        )
+
+    @override_settings(CASBIN_AUTO_LOAD_POLICY_INTERVAL=0)
+    def test_failed_first_load_publishes_nothing_and_retries(self):
+        """A first load that raises leaves no singleton, releases the lock, and the next call succeeds.
+
+        Expected result:
+            - The load error reaches the caller
+            - No enforcer or loaded version is recorded and the lock is free
+            - The next ``get_enforcer()`` returns a loaded enforcer
+        """
+        self._seed_and_reset()
+
+        with mock.patch.object(SyncedEnforcer, "load_policy", side_effect=RuntimeError("load failed")):
+            with self.assertRaisesRegex(RuntimeError, "load failed"):
+                AuthzEnforcer.get_enforcer()
+
+        self.assertIsNone(AuthzEnforcer._enforcer)  # pylint: disable=protected-access
+        self.assertIsNone(AuthzEnforcer._last_policy_loaded_version)  # pylint: disable=protected-access
+        self.assertFalse(AuthzEnforcer._init_lock.locked())  # pylint: disable=protected-access
+
+        enforcer = AuthzEnforcer.get_enforcer()
+
+        self.assertIs(enforcer, AuthzEnforcer._enforcer)  # pylint: disable=protected-access
+        self._assert_loaded_singleton()
+
+    @override_settings(CASBIN_AUTO_LOAD_POLICY_INTERVAL=0)
+    def test_load_policy_if_needed_creates_loaded_enforcer(self):
+        """``load_policy_if_needed()`` called first creates and loads the singleton.
+
+        Expected result:
+            - No error, and the singleton holds the stored policy and version
+        """
+        self._seed_and_reset()
+
+        AuthzEnforcer.load_policy_if_needed()
+
+        self._assert_loaded_singleton()
+
+    @override_settings(CASBIN_AUTO_LOAD_POLICY_INTERVAL=0)
+    def test_configure_enforcer_auto_save_creates_loaded_enforcer(self):
+        """``configure_enforcer_auto_save()`` called first creates the singleton, then applies the setting.
+
+        Expected result:
+            - No error, the singleton holds the stored policy, and auto-save is on
+        """
+        self._seed_and_reset()
+
+        AuthzEnforcer.configure_enforcer_auto_save(True)
+
+        self._assert_loaded_singleton()
+        self.assertTrue(AuthzEnforcer.is_auto_save_enabled())
+
+    @override_settings(CASBIN_AUTO_LOAD_POLICY_INTERVAL=0)
+    def test_configure_enforcer_auto_loading_creates_loaded_enforcer(self):
+        """``configure_enforcer_auto_loading()`` called first creates the singleton, then starts auto-load.
+
+        Starting the loader is mocked so no background thread outlives the test.
+
+        Expected result:
+            - No error, the singleton holds the stored policy
+            - Auto-load is started on it with the given interval
+        """
+        self._seed_and_reset()
+
+        with mock.patch.object(SyncedEnforcer, "start_auto_load_policy") as start:
+            AuthzEnforcer.configure_enforcer_auto_loading(30)
+
+        self._assert_loaded_singleton()
+        start.assert_called_once_with(30)
