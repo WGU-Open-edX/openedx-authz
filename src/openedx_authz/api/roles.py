@@ -31,6 +31,7 @@ from openedx_authz.api.permissions import get_permission_from_policy
 from openedx_authz.constants import CUSTOM_ROLE_ID_PREFIX
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.engine.policy import policy_write_lock
+from openedx_authz.exceptions import AuthzBackendError, raise_backend_errors_as_authz_errors
 from openedx_authz.models import ExtendedCasbinRule
 from openedx_authz.models.core import RoleAssignmentAudit
 from openedx_authz.models.schema import AuthzRoleDefinition
@@ -71,6 +72,7 @@ __all__ = [
 log = logging.getLogger(__name__)
 
 
+@raise_backend_errors_as_authz_errors
 def get_permissions_for_single_role(
     role: RoleData,
 ) -> list[PermissionData]:
@@ -87,6 +89,7 @@ def get_permissions_for_single_role(
     return [get_permission_from_policy(policy) for policy in policies]
 
 
+@raise_backend_errors_as_authz_errors
 def get_permissions_for_roles(
     roles: list[RoleData],
 ) -> dict[str, dict[str, list[PermissionData | str]]]:
@@ -106,6 +109,7 @@ def get_permissions_for_roles(
     return permissions_by_role
 
 
+@raise_backend_errors_as_authz_errors
 def get_permissions_for_active_roles_in_scope(
     scope: ScopeData, role: RoleData | None = None
 ) -> dict[str, dict[str, list[PermissionData | str]]]:
@@ -149,6 +153,7 @@ def get_permissions_for_active_roles_in_scope(
     )
 
 
+@raise_backend_errors_as_authz_errors
 def get_role_definitions_in_scope(scope: ScopeData) -> list[RoleData]:
     """Get all role definitions available in a specific scope.
 
@@ -185,6 +190,7 @@ def get_role_definitions_in_scope(scope: ScopeData) -> list[RoleData]:
     ]
 
 
+@raise_backend_errors_as_authz_errors
 def get_all_roles_names() -> list[str]:
     """Get all the available roles names in the current environment.
 
@@ -194,6 +200,7 @@ def get_all_roles_names() -> list[str]:
     return AuthzEnforcer.get_enforcer().get_all_subjects()
 
 
+@raise_backend_errors_as_authz_errors
 def get_all_roles_in_scope(scope: ScopeData) -> list[list[str]]:
     """Get all the available role grouping policies in a specific scope.
 
@@ -267,7 +274,7 @@ def _add_role_assignment(subject: SubjectData, role: RoleData, scope: ScopeData)
             adapter,
         )
         if not extended_rule:
-            raise Exception("Failed to create ExtendedCasbinRule for the assignment")
+            raise AuthzBackendError("Failed to create ExtendedCasbinRule for the assignment")
 
     # .. event_implemented_name: ROLE_ASSIGNMENT_CREATED
     # .. event_type: org.openedx.authz.role_assignment.created
@@ -351,6 +358,7 @@ def batch_unassign_role_from_subjects_in_scope(subjects: list[SubjectData], role
         unassign_role_from_subject_in_scope(subject, role, scope)
 
 
+@raise_backend_errors_as_authz_errors
 def get_all_subject_role_assignments() -> list[RoleAssignmentData]:
     """Get all the roles for every subject across all scopes.
 
@@ -374,6 +382,7 @@ def get_all_subject_role_assignments() -> list[RoleAssignmentData]:
     return role_assignments
 
 
+@raise_backend_errors_as_authz_errors
 def get_subject_role_assignments(subject: SubjectData) -> list[RoleAssignmentData]:
     """Get all the roles for a subject across all scopes.
 
@@ -451,6 +460,7 @@ def _get_field_index_and_values(
     return field_index, field_values
 
 
+@raise_backend_errors_as_authz_errors
 def get_role_assignments(
     *,
     subject: SubjectData | None = None,
@@ -488,6 +498,7 @@ def get_role_assignments(
     return role_assignments
 
 
+@raise_backend_errors_as_authz_errors
 def get_subject_role_assignments_in_scope(subject: SubjectData, scope: ScopeData) -> list[RoleAssignmentData]:
     """Get the roles for a subject in a specific scope.
 
@@ -518,6 +529,7 @@ def get_subject_role_assignments_in_scope(subject: SubjectData, scope: ScopeData
     return role_assignments
 
 
+@raise_backend_errors_as_authz_errors
 def get_subject_role_assignments_for_role_in_scope(role: RoleData, scope: ScopeData) -> list[RoleAssignmentData]:
     """Get the subjects assigned to a specific role in a specific scope.
 
@@ -551,6 +563,7 @@ def get_subject_role_assignments_for_role_in_scope(role: RoleData, scope: ScopeD
     return role_assignments
 
 
+@raise_backend_errors_as_authz_errors
 def get_all_subject_role_assignments_in_scope(
     scope: ScopeData,
 ) -> list[RoleAssignmentData]:
@@ -583,6 +596,7 @@ def get_all_subject_role_assignments_in_scope(
     return list(role_assignments_per_subject.values())
 
 
+@raise_backend_errors_as_authz_errors
 def get_subjects_for_role_in_scope(role: RoleData, scope: ScopeData) -> list[SubjectData]:
     """Get all the subjects assigned to a specific role in a specific scope.
 
@@ -602,6 +616,7 @@ def get_subjects_for_role_in_scope(role: RoleData, scope: ScopeData) -> list[Sub
     ]
 
 
+@raise_backend_errors_as_authz_errors
 def get_scopes_for_subject_and_permission(
     subject: SubjectData,
     permission: PermissionData,
@@ -637,6 +652,7 @@ def unassign_subject_from_all_roles(subject: SubjectData) -> bool:
     return enforcer.remove_filtered_grouping_policy(GroupingPolicyIndex.SUBJECT.value, subject.namespaced_key)
 
 
+@raise_backend_errors_as_authz_errors
 def get_all_role_assignments_per_scope_type(scope_types: tuple[type[ScopeData], ...]) -> list[RoleAssignmentData]:
     """Get all role assignments matching any of the given scope types.
 
@@ -656,6 +672,7 @@ def get_all_role_assignments_per_scope_type(scope_types: tuple[type[ScopeData], 
     ]
 
 
+@raise_backend_errors_as_authz_errors
 def filter_role_assignments_visible_to_subject(
     subject: SubjectData,
     candidate_assignments: list[RoleAssignmentData],

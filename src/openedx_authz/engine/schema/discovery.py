@@ -45,6 +45,8 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
+from openedx_authz.exceptions import AuthzError
+
 ENTRY_POINT_GROUP = "authz.schema"
 SETTINGS_DIRECTORIES_NAME = "OPENEDX_AUTHZ_SCHEMA_DIRECTORIES"
 SETTINGS_FILE_SENTINEL = "<tutor-patch>"
@@ -146,7 +148,7 @@ class DiscoveredFileResource(DiscoveredResource):
             raise SchemaDiscoveryError(f"Could not read schema file {self.resource_path!r}: {exc}") from exc
 
 
-class SchemaDiscoveryError(Exception):
+class SchemaDiscoveryError(AuthzError):
     """Raised when a provider fails or a declared directory cannot be read."""
 
 

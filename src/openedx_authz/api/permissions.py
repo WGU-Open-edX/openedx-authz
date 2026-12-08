@@ -7,6 +7,7 @@ are not explicitly defined, but are inferred from the policy rules.
 
 from openedx_authz.api.data import ActionData, PermissionData, PolicyIndex, ScopeData, SubjectData
 from openedx_authz.engine.enforcer import AuthzEnforcer
+from openedx_authz.exceptions import raise_backend_errors_as_authz_errors
 
 __all__ = [
     "get_permission_from_policy",
@@ -34,6 +35,7 @@ def get_permission_from_policy(policy: list[str]) -> PermissionData:
     )
 
 
+@raise_backend_errors_as_authz_errors
 def get_all_permissions_in_scope(scope: ScopeData) -> list[PermissionData]:
     """Retrieve all permissions associated with a specific scope.
 
@@ -48,6 +50,7 @@ def get_all_permissions_in_scope(scope: ScopeData) -> list[PermissionData]:
     return [get_permission_from_policy(action) for action in actions]
 
 
+@raise_backend_errors_as_authz_errors
 def is_subject_allowed(
     subject: SubjectData,
     action: ActionData,

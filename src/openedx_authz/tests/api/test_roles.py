@@ -56,6 +56,7 @@ from openedx_authz.authz import (
     VIEW_LIBRARY,
 )
 from openedx_authz.engine.enforcer import AuthzEnforcer
+from openedx_authz.exceptions import AuthzBackendError
 from openedx_authz.models import ExtendedCasbinRule, Scope, Subject
 from openedx_authz.tests.role_permissions import (
     COURSE_ADMIN_PERMISSIONS,
@@ -422,10 +423,10 @@ class TestRolesAPI(RolesTestSetupMixin):
         self.assertTrue(ExtendedCasbinRule.objects.filter(subject=subj_obj, scope=scope_obj).exists())
 
     def test_assign_role_fails_when_extended_rule_not_created(self):
-        """Test that assign_role raises exception when ExtendedCasbinRule creation fails.
+        """Test that assign_role raises AuthzBackendError when ExtendedCasbinRule creation fails.
 
         Expected result:
-            - Exception is raised when ExtendedCasbinRule.create_based_on_policy returns None
+            - AuthzBackendError is raised when ExtendedCasbinRule.create_based_on_policy returns None
             - Transaction is rolled back and no role assignment persists
         """
         subject = SubjectData(external_key="unit_test_user_assign_fail")
@@ -433,7 +434,7 @@ class TestRolesAPI(RolesTestSetupMixin):
         scope = ScopeData(external_key="lib:UnitTest:assign_fail_lib")
 
         with patch("openedx_authz.models.ExtendedCasbinRule.create_based_on_policy", return_value=None):
-            with self.assertRaises(Exception) as context:
+            with self.assertRaises(AuthzBackendError) as context:
                 assign_role_to_subject_in_scope(subject, role, scope)
 
             self.assertEqual(str(context.exception), "Failed to create ExtendedCasbinRule for the assignment")

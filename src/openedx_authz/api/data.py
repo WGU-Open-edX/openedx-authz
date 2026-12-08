@@ -31,6 +31,7 @@ from openedx_authz.data import (
     PolicyIndex,
     RoleData,
 )
+from openedx_authz.exceptions import AuthzValidationError
 from openedx_authz.models.scopes import get_content_library_model, get_course_overview_model
 
 ContentLibrary = get_content_library_model()
@@ -121,11 +122,11 @@ class ScopeMeta(type):
             return super().__call__(*args, **kwargs)
 
         # The bare global wildcard '*' (which maps to 'global^*') is not a valid scope
-        # type. Reject it early so callers get a clear ValueError. Namespaced wildcards
+        # type. Reject it early so callers get a clear AuthzValidationError. Namespaced wildcards
         # such as ScopeData(namespaced_key='lib^*') are still allowed because they carry
         # a meaningful namespace prefix.
         if kwargs.get("external_key") == GLOBAL_SCOPE_WILDCARD:
-            raise ValueError(
+            raise AuthzValidationError(
                 "Global scope wildcard '*' is not a valid scope. Use a specific scope key or a namespaced wildcard."
             )
 
@@ -201,7 +202,7 @@ class ScopeMeta(type):
         Returns:
             The ScopeData subclass for the namespace. Namespace wildcards (e.g.
             ``lib^*``, ``course-v1^*``) return ScopeData. Unregistered non-glob
-            namespaces raise ValueError.
+            namespaces raise AuthzValidationError.
 
         Examples:
             >>> ScopeMeta.get_subclass_by_namespaced_key('course-v1^course-v1:WGU+CS002+2025_T1')
@@ -219,7 +220,7 @@ class ScopeMeta(type):
         """
         # TODO: Default separator, can't access directly from class so made it a constant
         if not re.match(NAMESPACED_KEY_PATTERN, namespaced_key):
-            raise ValueError(f"Invalid namespaced_key format: {namespaced_key}")
+            raise AuthzValidationError(f"Invalid namespaced_key format: {namespaced_key}")
 
         namespace, external_key = namespaced_key.split(AUTHZ_POLICY_ATTRIBUTES_SEPARATOR, 1)
 
@@ -231,20 +232,24 @@ class ScopeMeta(type):
             if mcs._is_platform_glob(external_key, namespace):
                 platform_subclass = mcs.platform_glob_registry.get(namespace)
                 if not platform_subclass:
-                    raise ValueError(f"Unknown platform glob scope: {namespace} for namespaced_key: {namespaced_key}")
+                    raise AuthzValidationError(
+                        f"Unknown platform glob scope: {namespace} for namespaced_key: {namespaced_key}"
+                    )
                 return platform_subclass
 
             # Check if it's an org glob pattern next
             if mcs._is_org_glob(external_key, namespace):
                 org_subclass = mcs.org_glob_registry.get(namespace)
                 if not org_subclass:
-                    raise ValueError(f"Unknown org glob scope: {namespace} for namespaced_key: {namespaced_key}")
+                    raise AuthzValidationError(
+                        f"Unknown org glob scope: {namespace} for namespaced_key: {namespaced_key}"
+                    )
                 return org_subclass
 
             # The bare global wildcard has no namespace context and
             # breaks permission checks, so it is rejected.
             if namespace == ScopeData.NAMESPACE:
-                raise ValueError(
+                raise AuthzValidationError(
                     f"Global scope wildcard '{namespaced_key}' is not a valid scope. "
                     "Use a specific scope key or a namespaced wildcard."
                 )
@@ -252,15 +257,17 @@ class ScopeMeta(type):
             # Namespace wildcards (e.g. 'lib^*', 'course-v1^*') are allowed and used internally by the policy store.
             if external_key == GLOBAL_SCOPE_WILDCARD:
                 if namespace not in mcs.scope_registry:
-                    raise ValueError(f"Unknown scope: {namespace} for namespaced_key: {namespaced_key}")
+                    raise AuthzValidationError(f"Unknown scope: {namespace} for namespaced_key: {namespaced_key}")
                 return ScopeData
 
-            raise ValueError(f"Unknown glob pattern: '{namespaced_key}' is not a valid platform or org-level glob")
+            raise AuthzValidationError(
+                f"Unknown glob pattern: '{namespaced_key}' is not a valid platform or org-level glob"
+            )
 
         # If not a glob, return the standard scope class.
         scope_subclass = mcs.scope_registry.get(namespace)
         if not scope_subclass:
-            raise ValueError(f"Unknown scope: {namespace} for namespaced_key: {namespaced_key}")
+            raise AuthzValidationError(f"Unknown scope: {namespace} for namespaced_key: {namespaced_key}")
         return scope_subclass
 
     @classmethod
@@ -281,7 +288,7 @@ class ScopeMeta(type):
             If the key contains a wildcard, returns the corresponding glob subclass.
 
         Raises:
-            ValueError: If the external_key format is invalid or namespace is not recognized.
+            AuthzValidationError: If the external_key format is invalid or namespace is not recognized.
 
         Examples:
             >>> ScopeMeta.get_subclass_by_external_key('lib:DemoX:CSPROB')
@@ -302,7 +309,7 @@ class ScopeMeta(type):
               TODO: Handle org scopes differently.
         """
         if EXTERNAL_KEY_SEPARATOR not in external_key:
-            raise ValueError(f"Invalid external_key format: {external_key}")
+            raise AuthzValidationError(f"Invalid external_key format: {external_key}")
 
         namespace = external_key.split(EXTERNAL_KEY_SEPARATOR, 1)[0]
 
@@ -314,9 +321,11 @@ class ScopeMeta(type):
                 platform_subclass = mcs.platform_glob_registry.get(namespace)
 
                 if not platform_subclass:
-                    raise ValueError(f"Unknown platform glob scope: {namespace} for external_key: {external_key}")
+                    raise AuthzValidationError(
+                        f"Unknown platform glob scope: {namespace} for external_key: {external_key}"
+                    )
                 if not platform_subclass.validate_external_key(external_key):
-                    raise ValueError(f"Invalid external_key format for platform glob scope: {external_key}")
+                    raise AuthzValidationError(f"Invalid external_key format for platform glob scope: {external_key}")
 
                 return platform_subclass
 
@@ -324,20 +333,22 @@ class ScopeMeta(type):
                 org_subclass = mcs.org_glob_registry.get(namespace)
 
                 if not org_subclass:
-                    raise ValueError(f"Unknown org glob scope: {namespace} for external_key: {external_key}")
+                    raise AuthzValidationError(f"Unknown org glob scope: {namespace} for external_key: {external_key}")
                 if not org_subclass.validate_external_key(external_key):
-                    raise ValueError(f"Invalid external_key format for org glob scope: {external_key}")
+                    raise AuthzValidationError(f"Invalid external_key format for org glob scope: {external_key}")
 
                 return org_subclass
 
-            raise ValueError(f"Invalid glob pattern: '{external_key}' is not a valid platform or org-level glob")
+            raise AuthzValidationError(
+                f"Invalid glob pattern: '{external_key}' is not a valid platform or org-level glob"
+            )
 
         scope_subclass = mcs.scope_registry.get(namespace)
 
         if not scope_subclass:
-            raise ValueError(f"Unknown scope: {namespace} for external_key: {external_key}")
+            raise AuthzValidationError(f"Unknown scope: {namespace} for external_key: {external_key}")
         if not scope_subclass.validate_external_key(external_key):
-            raise ValueError(f"Invalid external_key format: {external_key}")
+            raise AuthzValidationError(f"Invalid external_key format: {external_key}")
 
         return scope_subclass
 
@@ -448,7 +459,7 @@ class ScopeData(AuthZData, metaclass=ScopeMeta):
     # Custom global scopes that don't map to specific domain objects (e.g., 'global:some_scope')
     # are supported. Subclasses like ContentLibraryData ('lib') and CourseOverviewData ('course-v1')
     # represent concrete resource types with their own namespaces.
-    # Note: the bare wildcard '*' (global^*) is NOT a valid scope and will raise ValueError.
+    # Note: the bare wildcard '*' (global^*) is NOT a valid scope and will raise AuthzValidationError.
     NAMESPACE: ClassVar[str] = "global"
     IS_ORG_GLOB: ClassVar[bool] = False
     IS_PLATFORM_GLOB: ClassVar[bool] = False

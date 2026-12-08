@@ -158,9 +158,22 @@ Added
   learners, granted to Course Admin only.
 * Added the ``courses.view_learner_course_status`` permission for viewing a learner's course
   status in the Instructor Dashboard, granted to Course Admin and Course Staff.
+* Added ``AuthzError``, ``AuthzValidationError`` and ``AuthzBackendError`` in
+  ``openedx_authz.exceptions``, also exported from ``openedx_authz.api``. Callers can catch them
+  instead of ``ValueError`` or ``django.db.DatabaseError``. Each is also an instance of the type it
+  replaces, so existing ``except`` clauses keep working.
 
 Changed
 ========
+
+* Malformed scope keys, and missing or unsupported course filters in the legacy course role
+  migration, now raise ``AuthzValidationError`` (a ``ValueError``).
+* The public read functions in ``openedx_authz.api`` (role assignment lookups, scope lookups and
+  permission checks such as ``is_user_allowed``) now raise ``AuthzBackendError`` (a
+  ``DatabaseError``) from the original error when the policy store fails.
+* Assigning a role now raises ``AuthzBackendError`` instead of a bare ``Exception`` when its
+  ``ExtendedCasbinRule`` cannot be created.
+* The role, custom role and schema pipeline errors now subclass ``AuthzError``.
 
 * **Breaking**: The Instructor Dashboard permissions now declare dependencies (ADR 0034).
   ``courses.manage_learner_grading`` and ``courses.manage_learner_extensions`` depend on

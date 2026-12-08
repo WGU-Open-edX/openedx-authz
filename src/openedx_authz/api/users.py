@@ -42,6 +42,7 @@ from openedx_authz.api.roles import (
     unassign_subject_from_all_roles,
 )
 from openedx_authz.api.utils import get_user_assignment_map
+from openedx_authz.exceptions import raise_backend_errors_as_authz_errors
 from openedx_authz.utils import get_user_by_username_or_email, is_user_staff_or_superuser
 
 log = logging.getLogger(__name__)
@@ -141,6 +142,7 @@ def batch_unassign_role_from_users(users: list[str], role_external_key: str, sco
     )
 
 
+@raise_backend_errors_as_authz_errors
 def get_user_role_assignments(user_external_key: str) -> list[RoleAssignmentData]:
     """Get all roles for a user across all scopes.
 
@@ -153,6 +155,7 @@ def get_user_role_assignments(user_external_key: str) -> list[RoleAssignmentData
     return get_subject_role_assignments(UserData(external_key=user_external_key))
 
 
+@raise_backend_errors_as_authz_errors
 def get_user_role_assignments_per_scope_type(
     user_external_key: str,
     scope_types: tuple[type[ScopeData], ...],
@@ -176,6 +179,7 @@ def get_user_role_assignments_per_scope_type(
     ]
 
 
+@raise_backend_errors_as_authz_errors
 def get_user_role_assignments_in_scope(user_external_key: str, scope_external_key: str) -> list[RoleAssignmentData]:
     """Get the roles assigned to a user in a specific scope.
 
@@ -192,6 +196,7 @@ def get_user_role_assignments_in_scope(user_external_key: str, scope_external_ke
     )
 
 
+@raise_backend_errors_as_authz_errors
 def get_user_role_assignments_for_role_in_scope(
     role_external_key: str, scope_external_key: str
 ) -> list[RoleAssignmentData]:
@@ -210,6 +215,7 @@ def get_user_role_assignments_for_role_in_scope(
     )
 
 
+@raise_backend_errors_as_authz_errors
 def get_visible_user_role_assignments_filtered_by_current_user(
     user_external_key: str,
     orgs: list[str] = None,
@@ -258,6 +264,7 @@ def get_visible_user_role_assignments_filtered_by_current_user(
     return user_role_assignments
 
 
+@raise_backend_errors_as_authz_errors
 def get_user_role_assignments_filtered(
     *,
     user_external_key: str | None = None,
@@ -285,6 +292,7 @@ def get_user_role_assignments_filtered(
     )
 
 
+@raise_backend_errors_as_authz_errors
 def get_all_user_role_assignments_in_scope(
     scope_external_key: str,
 ) -> list[RoleAssignmentData]:
@@ -367,6 +375,7 @@ def _filter_allowed_assignments(
     return filter_role_assignments_visible_to_subject(UserData(external_key=user_external_key), assignments)
 
 
+@raise_backend_errors_as_authz_errors
 def get_visible_role_assignments_for_user(
     orgs: list[str] = None,
     scopes: list[str] = None,
@@ -400,6 +409,7 @@ def get_visible_role_assignments_for_user(
     return get_user_assignment_map(user_role_assignments)
 
 
+@raise_backend_errors_as_authz_errors
 def get_visible_role_user_counts(
     scope_types: list[str],
     allowed_for_user_external_key: str | None = None,
@@ -447,6 +457,7 @@ def get_visible_role_user_counts(
     return {role: len(usernames) for role, usernames in usernames_by_role.items()}
 
 
+@raise_backend_errors_as_authz_errors
 def is_user_allowed(
     user_external_key: str,
     action_external_key: str,
@@ -469,6 +480,7 @@ def is_user_allowed(
     )
 
 
+@raise_backend_errors_as_authz_errors
 def is_user_allowed_in_any_scope(
     user_external_key: str,
     action_external_key: str,
@@ -491,6 +503,7 @@ def is_user_allowed_in_any_scope(
     return bool(get_scopes_for_user_and_permission(user_external_key, action_external_key))
 
 
+@raise_backend_errors_as_authz_errors
 def get_users_for_role_in_scope(role_external_key: str, scope_external_key: str) -> list[UserData]:
     """Get all the users assigned to a specific role in a specific scope.
 
@@ -508,6 +521,7 @@ def get_users_for_role_in_scope(role_external_key: str, scope_external_key: str)
     return [UserData(namespaced_key=user.namespaced_key) for user in users]
 
 
+@raise_backend_errors_as_authz_errors
 def get_scopes_for_user_and_permission(
     user_external_key: str,
     action_external_key: str,
@@ -539,6 +553,7 @@ def unassign_all_roles_from_user(user_external_key: str) -> bool:
     return unassign_subject_from_all_roles(UserData(external_key=user_external_key))
 
 
+@raise_backend_errors_as_authz_errors
 def validate_users(user_identifiers: list[str]) -> tuple[list[str], list[str]]:
     """Validate a list of user identifiers.
 
@@ -564,6 +579,7 @@ def validate_users(user_identifiers: list[str]) -> tuple[list[str], list[str]]:
     return valid_users, invalid_users
 
 
+@raise_backend_errors_as_authz_errors
 def get_superadmin_assignments(user_external_keys: list[str] | None = None) -> list[SuperAdminAssignmentData]:
     """Returns all superadmins as SuperAdminAssignmentData.
 

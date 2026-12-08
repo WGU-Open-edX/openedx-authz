@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from openedx_authz.exceptions import AuthzError
 
-class SchemaError(Exception):
+
+class SchemaError(AuthzError):
     """Base class for schema pipeline errors."""
 
 

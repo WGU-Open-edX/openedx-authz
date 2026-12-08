@@ -2,9 +2,17 @@
 
 They live in their own module because the catalog, the custom role operations and the role
 assignment API raise them, and the custom role operations already depend on the assignment API.
+
+The base types from ``openedx_authz.exceptions`` are re-exported here so callers of the public
+API can import every error from ``openedx_authz.api``.
 """
 
+from openedx_authz.exceptions import AuthzBackendError, AuthzError, AuthzValidationError
+
 __all__ = [
+    "AuthzBackendError",
+    "AuthzError",
+    "AuthzValidationError",
     "CustomRoleError",
     "CustomRoleHasAssignmentsError",
     "CustomRoleNameTakenError",
@@ -16,11 +24,11 @@ __all__ = [
 ]
 
 
-class RoleNotFoundError(Exception):
+class RoleNotFoundError(AuthzError):
     """No visible role, static or custom, has this ID."""
 
 
-class CustomRoleError(Exception):
+class CustomRoleError(AuthzError):
     """Base class for the errors raised when changing or assigning custom roles."""
 
 

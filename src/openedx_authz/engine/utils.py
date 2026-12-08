@@ -27,6 +27,7 @@ from openedx_authz.authz import (
     LIBRARY_AUTHOR,
     LIBRARY_USER,
 )
+from openedx_authz.exceptions import AuthzValidationError
 from openedx_authz.models.authz_migration import AuthzCourseAuthoringMigrationRun, MigrationType, ScopeType
 
 logger = logging.getLogger(__name__)
@@ -223,12 +224,12 @@ def _validate_migration_input(course_id_list, org_id):
     Validate the common inputs for the migration functions.
     """
     if not course_id_list and not org_id:
-        raise ValueError(
+        raise AuthzValidationError(
             "At least one of course_id_list or org_id must be provided to limit the scope of the migration."
         )
 
     if course_id_list and any(not course_key.startswith("course-v1:") for course_key in course_id_list):
-        raise ValueError(
+        raise AuthzValidationError(
             "Only full course keys (e.g., 'course-v1:org+course+run') are supported in the course_id_list."
             " Other course types such as CCX are not supported."
         )
