@@ -6,7 +6,7 @@ built-in authorization schema, and check the effect on enforcement as well as on
 
 from collections.abc import Sequence
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from casbin_adapter.models import CasbinRule
 from crum import impersonate
@@ -14,6 +14,7 @@ from ddt import data, ddt, unpack
 from django.contrib.auth import get_user_model
 from django.db.models import QuerySet
 from django.test import TestCase
+from openedx_events.authz.signals import ROLE_DEFINITION_CREATED
 
 from openedx_authz.api.catalog import get_role_catalog
 from openedx_authz.api.custom_roles import (
@@ -1046,14 +1047,15 @@ class TestCustomRoleAuditTrail(CustomRoleTestCase):
         )
 
     def test_edit_that_changes_nothing_records_nothing(self):
-        """An edit that sends the current values leaves no record, but still sets ``updated_at``."""
+        """An edit that sends the current values leaves no record and keeps ``updated_at`` (ADR 0036 §3)."""
         role = self.create_audited_role()
         updated_at = AuthzRoleDefinition.objects.get(pk=role.pk).updated_at
 
-        self.run_committed(update_custom_role, role.role_id, description="Designs", permissions=[VIEW_LIBRARY])
+        with patch("django.utils.timezone.now", return_value=updated_at + timedelta(days=1)):
+            self.run_committed(update_custom_role, role.role_id, description="Designs", permissions=[VIEW_LIBRARY])
 
         self.assertFalse(RoleDefinitionAudit.objects.filter(operation=RoleDefinitionAudit.OPERATIONS.updated).exists())
-        self.assertGreater(AuthzRoleDefinition.objects.get(pk=role.pk).updated_at, updated_at)
+        self.assertEqual(AuthzRoleDefinition.objects.get(pk=role.pk).updated_at, updated_at)
 
     @data(
         ("create", RoleDefinitionAudit.OPERATIONS.created),
@@ -1154,12 +1156,26 @@ class TestCustomRoleAuditTrail(CustomRoleTestCase):
 
         self.assertEqual(RoleDefinitionAudit.objects.count(), 1)
 
-    def test_rolled_back_change_records_nothing(self):
-        """A change whose transaction rolls back sends no event, so it leaves no record."""
+    def test_rolled_back_change_sends_no_event(self):
+        """A change that fails after its event is registered rolls back without sending the event.
+
+        The failure comes from the cache invalidation at the end of the change, after
+        ``send_on_commit`` has run. The second call, made while handling the error, succeeds.
+        """
+        receiver = Mock()
+        ROLE_DEFINITION_CREATED.connect(receiver)
+        self.addCleanup(ROLE_DEFINITION_CREATED.disconnect, receiver)
+
         with (
-            patch("openedx_authz.api.custom_roles._add_grants", side_effect=RuntimeError("simulated failure")),
+            patch.object(
+                AuthzEnforcer, "invalidate_policy_cache", side_effect=[RuntimeError("simulated failure"), None]
+            ) as invalidate,
             self.assertRaises(RuntimeError),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             self.create_audited_role()
 
+        self.assertEqual(invalidate.call_count, 2)
+        receiver.assert_not_called()
         self.assertFalse(RoleDefinitionAudit.objects.exists())
+        self.assertFalse(AuthzRoleDefinition.objects.filter(display_name="Designer").exists())

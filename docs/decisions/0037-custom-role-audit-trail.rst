@@ -82,7 +82,9 @@ operation, so the payload does not repeat it. The handler maps each event to its
 writes the audit record.
 
 As in `ADR 0012`_, the events are sent with ``transaction.on_commit``, a handler writes the audit
-record, and the same setting that disables the assignment audit handler disables this one.
+record, and the same setting that disables the assignment audit handler disables this one:
+``AUTHZ_AUDIT_RECORDS_ENABLED``, on by default. Turning it off stops both handlers from writing
+records. The events are still sent.
 
 5. Provenance of custom roles
 =============================

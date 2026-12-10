@@ -190,11 +190,12 @@ def update_custom_role(
     """Change the description or the permissions of a custom role.
 
     The role ID, name and scope type stay as they were. Permissions that are added or dropped
-    reach every holder of the role right away. Any edit, including a permissions-only one, sets
-    the role's ``updated_at``. Permissions hidden after the role granted them stay granted, since
-    clients cannot see or send them (ADR 0038). An edit that changes the description or the
-    permissions sends ``ROLE_DEFINITION_UPDATED`` once it commits; one that changes nothing sends
-    no event (ADR 0037).
+    reach every holder of the role right away. Permissions hidden after the role granted them stay
+    granted, since clients cannot see or send them (ADR 0038). An edit that changes the
+    description or the permissions, including a permissions-only one, sets the role's
+    ``updated_at`` and sends ``ROLE_DEFINITION_UPDATED`` once it commits. An edit that changes
+    nothing leaves the role as it was: ``updated_at`` stays (ADR 0036 §3) and no event is sent
+    (ADR 0037).
 
     Args:
         role_id (str): The ID of the custom role.
@@ -231,11 +232,11 @@ def update_custom_role(
             resolved = _resolve_permissions(permissions, role.scopes)
             _check_dependencies(resolved, kept_hidden=_hidden_grants(role))
             added, removed = _replace_grants(policy_store, role, resolved)
-        if description is not None:
-            role.description = description
-        role.save(update_fields=["description", "updated_at"])
-        # An edit that changes nothing sends no event, so it leaves no audit record.
+        # An edit that changes nothing keeps updated_at and sends no event, so it leaves no record.
         if description_change or added or removed:
+            if description_change:
+                role.description = description
+            role.save(update_fields=["description", "updated_at"])
             # .. event_implemented_name: ROLE_DEFINITION_UPDATED
             # .. event_type: org.openedx.authz.role_definition.updated
             change.send_on_commit(
