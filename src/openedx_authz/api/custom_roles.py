@@ -9,7 +9,6 @@ Every change also sends a ``ROLE_DEFINITION_*`` event once the transaction commi
 handler records (ADR 0037). Who may call this module and the REST contract are decided elsewhere.
 """
 
-import json
 import re
 import unicodedata
 import uuid
@@ -19,7 +18,9 @@ from contextlib import contextmanager
 from crum import get_current_user
 from django.db import transaction
 from django.utils import timezone
+from openedx_events.authz.data import RoleDefinitionChangeData as RoleDefinitionChangeEventData
 from openedx_events.authz.data import RoleDefinitionData as RoleDefinitionEventData
+from openedx_events.authz.data import RoleDescriptionChangeData as RoleDescriptionChangeEventData
 from openedx_events.authz.signals import ROLE_DEFINITION_CREATED, ROLE_DEFINITION_DELETED, ROLE_DEFINITION_UPDATED
 from openedx_events.tooling import OpenEdxPublicSignal
 
@@ -154,7 +155,7 @@ def create_custom_role(
         _add_grants(policy_store, role, resolved)
         # .. event_implemented_name: ROLE_DEFINITION_CREATED
         # .. event_type: org.openedx.authz.role_definition.created
-        change.send_on_commit(ROLE_DEFINITION_CREATED, role, _role_snapshot(role))
+        change.send_on_commit(ROLE_DEFINITION_CREATED, change.definition(role))
     return role
 
 
@@ -222,25 +223,32 @@ def update_custom_role(
     change = _RoleChange()
     with _writing_custom_roles() as policy_store:
         role = _get_active_custom_role(role_id)
-        changes = {}
+        description_change = None
         if description is not None and description != role.description:
-            changes["description"] = {"old": role.description, "new": description}
+            description_change = RoleDescriptionChangeEventData(old=role.description, new=description)
+        added, removed = [], []
         if permissions is not None:
             resolved = _resolve_permissions(permissions, role.scopes)
             _check_dependencies(resolved, kept_hidden=_hidden_grants(role))
             added, removed = _replace_grants(policy_store, role, resolved)
-            if added:
-                changes["permissions_added"] = added
-            if removed:
-                changes["permissions_removed"] = removed
         if description is not None:
             role.description = description
         role.save(update_fields=["description", "updated_at"])
         # An edit that changes nothing sends no event, so it leaves no audit record.
-        if changes:
+        if description_change or added or removed:
             # .. event_implemented_name: ROLE_DEFINITION_UPDATED
             # .. event_type: org.openedx.authz.role_definition.updated
-            change.send_on_commit(ROLE_DEFINITION_UPDATED, role, changes)
+            change.send_on_commit(
+                ROLE_DEFINITION_UPDATED,
+                RoleDefinitionChangeEventData(
+                    change_id=change.change_id,
+                    role=_role_key(role),
+                    description=description_change,
+                    permissions_added=added,
+                    permissions_removed=removed,
+                    actor_id=change.actor_id,
+                ),
+            )
     return role
 
 
@@ -265,7 +273,7 @@ def remove_custom_role(role_id: str, *, delete_assignments: bool = False) -> Non
         assignments = get_role_assignments(role=RoleData(external_key=role_id))
         if assignments and not delete_assignments:
             raise CustomRoleHasAssignmentsError(role_id, len(assignments))
-        snapshot = _role_snapshot(role)
+        snapshot = change.definition(role)
         for assignment in assignments:
             unassign_role_from_subject_in_scope(
                 assignment.subject, assignment.roles[0], assignment.scope, role_change_id=change.change_id
@@ -275,7 +283,7 @@ def remove_custom_role(role_id: str, *, delete_assignments: bool = False) -> Non
         role.save(update_fields=["removed_at", "updated_at"])
         # .. event_implemented_name: ROLE_DEFINITION_DELETED
         # .. event_type: org.openedx.authz.role_definition.deleted
-        change.send_on_commit(ROLE_DEFINITION_DELETED, role, snapshot)
+        change.send_on_commit(ROLE_DEFINITION_DELETED, snapshot)
 
 
 @contextmanager
@@ -313,29 +321,34 @@ class _RoleChange:
         self.change_id = str(uuid.uuid4())
         self.actor_id = getattr(get_current_user(), "id", None)
 
-    def send_on_commit(self, signal: OpenEdxPublicSignal, role: AuthzRoleDefinition, changes: dict) -> None:
-        """Send the role event once the transaction commits, so a rolled-back change sends nothing."""
-        event = RoleDefinitionEventData(
+    def definition(self, role: AuthzRoleDefinition) -> RoleDefinitionEventData:
+        """Return the full role, as sent when it is created or removed.
+
+        The permissions include every grant the role holds, including hidden permissions it kept
+        (ADR 0038), so the event shows what the role actually granted. Call it before removing
+        the grants of a role that is being removed.
+        """
+        return RoleDefinitionEventData(
             change_id=self.change_id,
-            role=RoleData(external_key=role.role_id).namespaced_key,
-            changes=json.dumps(changes),
+            role=_role_key(role),
+            display_name=role.display_name,
+            description=role.description,
+            scope_types=list(role.scopes),
+            permissions=_permission_ids(role.role_permissions.select_related("permission")),
             actor_id=self.actor_id,
         )
+
+    @staticmethod
+    def send_on_commit(
+        signal: OpenEdxPublicSignal, event: RoleDefinitionEventData | RoleDefinitionChangeEventData
+    ) -> None:
+        """Send the role event once the transaction commits, so a rolled-back change sends nothing."""
         transaction.on_commit(lambda: signal.send_event(role_definition=event))
 
 
-def _role_snapshot(role: AuthzRoleDefinition) -> dict:
-    """Return the full role as recorded when it is created or deleted.
-
-    The permissions include every grant the role holds, including hidden permissions it kept
-    (ADR 0038), so the record shows what the role actually granted.
-    """
-    return {
-        "display_name": role.display_name,
-        "description": role.description,
-        "scope_types": list(role.scopes),
-        "permissions": _permission_ids(role.role_permissions.select_related("permission")),
-    }
+def _role_key(role: AuthzRoleDefinition) -> str:
+    """Return the namespaced key of the role, as the events and audit records store it."""
+    return RoleData(external_key=role.role_id).namespaced_key
 
 
 def _permission_ids(grants: Iterable[AuthzRolePermission]) -> list[str]:

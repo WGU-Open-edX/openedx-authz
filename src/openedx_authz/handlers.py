@@ -6,7 +6,6 @@ These handlers ensure proper cleanup and consistency when models are deleted.
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Union
 
@@ -15,6 +14,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
+from openedx_events.authz.data import RoleDefinitionChangeData, RoleDefinitionData
 from openedx_events.authz.signals import (
     ROLE_ASSIGNMENT_CREATED,
     ROLE_ASSIGNMENT_DELETED,
@@ -417,6 +417,31 @@ ROLE_DEFINITION_OPERATIONS = {
 }
 
 
+def role_definition_changes(role_definition: RoleDefinitionData | RoleDefinitionChangeData) -> dict:
+    """
+    Return the ``changes`` JSON stored for a role definition event (ADR 0037 §2).
+
+    A creation or removal stores the full role. An update stores only what changed: the old and
+    new description, and the permissions added and removed, leaving out the parts that did not
+    change.
+    """
+    if isinstance(role_definition, RoleDefinitionData):
+        return {
+            "display_name": role_definition.display_name,
+            "description": role_definition.description,
+            "scope_types": list(role_definition.scope_types),
+            "permissions": list(role_definition.permissions),
+        }
+    changes = {}
+    if role_definition.description is not None:
+        changes["description"] = {"old": role_definition.description.old, "new": role_definition.description.new}
+    if role_definition.permissions_added:
+        changes["permissions_added"] = list(role_definition.permissions_added)
+    if role_definition.permissions_removed:
+        changes["permissions_removed"] = list(role_definition.permissions_removed)
+    return changes
+
+
 @receiver(ROLE_DEFINITION_CREATED)
 @receiver(ROLE_DEFINITION_UPDATED)
 @receiver(ROLE_DEFINITION_DELETED)
@@ -424,11 +449,13 @@ def create_audit_record_on_role_definition_change(sender, role_definition, **kwa
     """
     Create an audit record when a custom role is created, updated or deleted (ADR 0037).
 
-    The event type gives the operation, so the payload does not carry it.
+    The event type gives the operation, so the payload does not carry it. The typed payload is
+    stored as the ``changes`` JSON of ADR 0037 §2.
 
     Args:
         sender: The sender of the signal.
-        role_definition: RoleDefinitionEventData carrying the change ID, role, changes and actor.
+        role_definition: ``RoleDefinitionData`` for a creation or removal, ``RoleDefinitionChangeData``
+            for an update.
         **kwargs: Additional keyword arguments from the signal, including ``signal`` and ``metadata``.
     """
     if not audit_records_enabled():
@@ -438,7 +465,7 @@ def create_audit_record_on_role_definition_change(sender, role_definition, **kwa
             operation=ROLE_DEFINITION_OPERATIONS[kwargs["signal"].event_type],
             change_id=role_definition.change_id,
             role=role_definition.role,
-            changes=json.loads(role_definition.changes),
+            changes=role_definition_changes(role_definition),
             actor_id=role_definition.actor_id,
             timestamp=kwargs["metadata"].time,
         )

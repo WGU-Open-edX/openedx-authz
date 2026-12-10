@@ -44,7 +44,6 @@ so enforcer initialization still happens after Django settings are configured.
 
 from __future__ import annotations
 
-import json
 import logging
 import uuid
 from collections import defaultdict
@@ -55,7 +54,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.db.models.functions import Now
 from openedx_events.authz.data import RoleAssignmentData as RoleAssignmentEventData
-from openedx_events.authz.data import RoleDefinitionData as RoleDefinitionEventData
+from openedx_events.authz.data import RoleDefinitionChangeData as RoleDefinitionChangeEventData
 from openedx_events.authz.signals import ROLE_ASSIGNMENT_DELETED, ROLE_DEFINITION_UPDATED
 
 from openedx_authz.data import AUTHZ_POLICY_ATTRIBUTES_SEPARATOR as SEP
@@ -549,7 +548,7 @@ class SchemaApplier:
         transaction.on_commit(lambda: self._emit_role_definition_updated(events))
 
     @staticmethod
-    def _dropped_grant_events(grants: list) -> list[RoleDefinitionEventData]:
+    def _dropped_grant_events(grants: list) -> list[RoleDefinitionChangeEventData]:
         """Build one ``ROLE_DEFINITION_UPDATED`` payload per custom role that lost grants (ADR 0037).
 
         Each role gets its own ``change_id``, and its changes list the permissions it no longer
@@ -560,17 +559,17 @@ class SchemaApplier:
             dropped[grant.role.role_id].add(grant.permission.identifier)
         actor_id = getattr(get_current_user(), "id", None)
         return [
-            RoleDefinitionEventData(
+            RoleDefinitionChangeEventData(
                 change_id=str(uuid.uuid4()),
                 role=f"{ROLE_NAMESPACE}{SEP}{role_id}",
-                changes=json.dumps({"permissions_removed": sorted(permissions)}),
+                permissions_removed=sorted(permissions),
                 actor_id=actor_id,
             )
             for role_id, permissions in sorted(dropped.items())
         ]
 
     @staticmethod
-    def _emit_role_definition_updated(events: list[RoleDefinitionEventData]) -> None:
+    def _emit_role_definition_updated(events: list[RoleDefinitionChangeEventData]) -> None:
         """Emit ``ROLE_DEFINITION_UPDATED`` for each custom role whose grants were dropped."""
         # .. event_implemented_name: ROLE_DEFINITION_UPDATED
         # .. event_type: org.openedx.authz.role_definition.updated

@@ -7,7 +7,6 @@ Also covers ``trigger_course_authoring_migration`` using stub waffle model class
 waffle models are not imported in the test environment).
 """
 
-import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -17,7 +16,12 @@ from ddt import data, ddt, unpack
 from django.test import TestCase, override_settings
 from opaque_keys.edx.keys import CourseKey
 from opaque_keys.edx.locator import LibraryLocatorV2
-from openedx_events.authz.data import RoleAssignmentData, RoleDefinitionData
+from openedx_events.authz.data import (
+    RoleAssignmentData,
+    RoleDefinitionChangeData,
+    RoleDefinitionData,
+    RoleDescriptionChangeData,
+)
 from openedx_events.authz.signals import ROLE_DEFINITION_CREATED, ROLE_DEFINITION_DELETED, ROLE_DEFINITION_UPDATED
 
 from openedx_authz.handlers import (
@@ -892,7 +896,12 @@ class TestCreateRoleDefinitionAuditHandler(TestCase):
     """Confirm the role definition audit handler creates RoleDefinitionAudit entries correctly (ADR 0037)."""
 
     TIMESTAMP = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
-    CHANGES = {"description": {"old": "", "new": "Designs courses"}}
+    FULL_ROLE = {
+        "display_name": "Designer",
+        "description": "Designs courses",
+        "scope_types": ["course-v1"],
+        "permissions": ["courses.view_course"],
+    }
 
     def _call_handler(self, signal, role_definition):
         """Invoke the handler directly, as the signal would, with a mock metadata object."""
@@ -906,26 +915,27 @@ class TestCreateRoleDefinitionAuditHandler(TestCase):
         )
 
     def _event_data(self, actor_id=None):
-        """Event data for a change to the custom designer role."""
+        """Event data for the creation or removal of the custom designer role."""
         return RoleDefinitionData(
-            change_id=ROLE_CHANGE_ID,
-            role="role^custom_designer",
-            changes=json.dumps(self.CHANGES),
-            actor_id=actor_id,
+            change_id=ROLE_CHANGE_ID, role="role^custom_designer", actor_id=actor_id, **self.FULL_ROLE
         )
+
+    @staticmethod
+    def _change_data(**changes):
+        """Event data for an edit of the custom designer role."""
+        return RoleDefinitionChangeData(change_id=ROLE_CHANGE_ID, role="role^custom_designer", **changes)
 
     @data(
         (ROLE_DEFINITION_CREATED, RoleDefinitionAudit.OPERATIONS.created),
-        (ROLE_DEFINITION_UPDATED, RoleDefinitionAudit.OPERATIONS.updated),
         (ROLE_DEFINITION_DELETED, RoleDefinitionAudit.OPERATIONS.deleted),
     )
     @unpack
-    def test_event_type_gives_the_operation(self, signal, operation):
-        """Each event is recorded with its operation and every field of the payload.
+    def test_full_role_events_store_the_full_role(self, signal, operation):
+        """A creation or removal is recorded with its operation, every payload field and the full role.
 
         Expected result:
         - One RoleDefinitionAudit record with the operation of the event, the change ID, role,
-          parsed changes, actor and the event timestamp.
+          the full role as changes, the actor and the event timestamp.
         """
         self._call_handler(signal, self._event_data(actor_id=7))
 
@@ -933,9 +943,43 @@ class TestCreateRoleDefinitionAuditHandler(TestCase):
         self.assertEqual(audit.operation, operation)
         self.assertEqual(str(audit.change_id), ROLE_CHANGE_ID)
         self.assertEqual(audit.role, "role^custom_designer")
-        self.assertEqual(audit.changes, self.CHANGES)
+        self.assertEqual(audit.changes, self.FULL_ROLE)
         self.assertEqual(audit.actor_id, 7)
         self.assertEqual(audit.timestamp, self.TIMESTAMP)
+
+    @data(
+        (
+            {"description": RoleDescriptionChangeData(old="", new="Designs courses")},
+            {"description": {"old": "", "new": "Designs courses"}},
+        ),
+        ({"permissions_added": ["courses.edit_course"]}, {"permissions_added": ["courses.edit_course"]}),
+        ({"permissions_removed": ["courses.view_course"]}, {"permissions_removed": ["courses.view_course"]}),
+        (
+            {
+                "description": RoleDescriptionChangeData(old="Designs courses", new=""),
+                "permissions_added": ["courses.edit_course"],
+                "permissions_removed": ["courses.view_course"],
+            },
+            {
+                "description": {"old": "Designs courses", "new": ""},
+                "permissions_added": ["courses.edit_course"],
+                "permissions_removed": ["courses.view_course"],
+            },
+        ),
+    )
+    @unpack
+    def test_update_stores_only_what_changed(self, payload, expected_changes):
+        """An edit is recorded as 'updated' with only the parts that changed.
+
+        Expected result:
+        - One 'updated' record whose changes leave out the parts that are None or empty.
+        """
+        self._call_handler(ROLE_DEFINITION_UPDATED, self._change_data(actor_id=7, **payload))
+
+        audit = RoleDefinitionAudit.objects.get()
+        self.assertEqual(audit.operation, RoleDefinitionAudit.OPERATIONS.updated)
+        self.assertEqual(audit.changes, expected_changes)
+        self.assertEqual(audit.actor_id, 7)
 
     def test_sending_the_event_writes_the_record(self):
         """The handler is connected to the signal.
@@ -943,7 +987,7 @@ class TestCreateRoleDefinitionAuditHandler(TestCase):
         Expected result:
         - Sending ROLE_DEFINITION_UPDATED writes one 'updated' record.
         """
-        ROLE_DEFINITION_UPDATED.send_event(role_definition=self._event_data())
+        ROLE_DEFINITION_UPDATED.send_event(role_definition=self._change_data(permissions_added=["courses.edit_course"]))
 
         self.assertEqual(RoleDefinitionAudit.objects.get().operation, RoleDefinitionAudit.OPERATIONS.updated)
 
