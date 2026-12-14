@@ -8,6 +8,7 @@ from openedx_authz.api.catalog import (
     get_permission_catalog,
     get_role_catalog,
     get_role_catalog_entry,
+    get_role_options,
 )
 from openedx_authz.api.exceptions import RoleNotFoundError
 from openedx_authz.constants import DefinitionKind
@@ -415,3 +416,81 @@ class TestGetRoleCatalogEntry(CatalogTestCase):
         for role_id in ("unknown", "hidden_role", "custom_removed", "orphan", "course_reviewer"):
             with self.subTest(role_id=role_id), self.assertRaises(RoleNotFoundError):
                 get_role_catalog_entry(role_id)
+
+
+class TestGetRoleOptions(CatalogTestCase):
+    """Tests for get_role_options."""
+
+    @classmethod
+    def setUpTestData(cls):
+        """Add a custom role with a grant, one without grants and a removed one."""
+        super().setUpTestData()
+        custom = AuthzRoleDefinition.objects.create(
+            role_id="custom_designer",
+            display_name="Designer",
+            scopes=["course-v1"],
+            definition_kind=DefinitionKind.USER_DEFINED.value,
+        )
+        AuthzRolePermission.objects.create(role=custom, permission=cls.view_course, scope="course-v1")
+        AuthzRoleDefinition.objects.create(
+            role_id="custom_empty",
+            display_name="Empty",
+            scopes=["lib"],
+            definition_kind=DefinitionKind.USER_DEFINED.value,
+        )
+        AuthzRoleDefinition.objects.create(
+            role_id="custom_removed",
+            display_name="Removed",
+            scopes=["course-v1"],
+            definition_kind=DefinitionKind.USER_DEFINED.value,
+            removed_at=timezone.now(),
+        )
+
+    def test_returns_the_fields_to_pick_a_role(self):
+        """Each option has the role, its name, its kind and the requested scope types it is in."""
+        self.assertEqual(
+            get_role_options(["course-v1"]),
+            [
+                {
+                    "role": "custom_designer",
+                    "display_name": "Designer",
+                    "definition_kind": DefinitionKind.USER_DEFINED.value,
+                    "scope_types": ["course-v1"],
+                },
+                {
+                    "role": "editor",
+                    "display_name": "Editor",
+                    "definition_kind": DefinitionKind.STATIC.value,
+                    "scope_types": ["course-v1"],
+                },
+            ],
+        )
+
+    def test_lists_the_same_roles_as_the_role_catalog(self):
+        """The options match the catalog in each scope type and in both together."""
+        for scope_types in (["course-v1"], ["lib"], ["course-v1", "lib"], ["unknown"]):
+            with self.subTest(scope_types=scope_types):
+                expected = [
+                    {key: role[key] for key in ("role", "display_name", "definition_kind", "scope_types")}
+                    for role in get_role_catalog(scope_types)
+                ]
+
+                self.assertEqual(get_role_options(scope_types), expected)
+
+    def test_uses_a_constant_number_of_queries(self):
+        """Listing options takes two queries, and loads no grants.
+
+        One query matches the custom roles by resource type and one reads the roles.
+        """
+        for index in range(3):
+            AuthzRoleDefinition.objects.create(
+                role_id=f"custom_extra_{index}",
+                display_name=f"Extra {index}",
+                scopes=["course-v1"],
+                definition_kind=DefinitionKind.USER_DEFINED.value,
+            )
+
+        with self.assertNumQueries(2):
+            options = get_role_options(["course-v1", "lib"])
+
+        self.assertEqual(len(options), 6)

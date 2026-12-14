@@ -25,6 +25,9 @@ Changed
   the new identifiers, so clients must map them to their own icons. The built-in schema files use
   the new identifiers, and the copied Paragon list, its generator script and the
   ``paragon_icons`` and ``paragon_icons_check`` make targets are removed.
+* The role search of ``/api/authz/v1/roles/`` and ``/api/authz/v1/role-options/`` now ignores
+  Unicode case and composition differences, so "STRASSE" finds "Straße" and a decomposed accent
+  finds its composed form. Sorting by display name uses the same comparison.
 
 Added
 =====
@@ -178,6 +181,12 @@ Added
   learners, granted to Course Admin only.
 * Added the ``courses.view_learner_course_status`` permission for viewing a learner's course
   status in the Instructor Dashboard, granted to Course Admin and Course Staff.
+* Added the ``/api/authz/v1/role-options/`` endpoint for the Admin Console roles filter. It lists
+  the same roles as the role catalog, paginated and searchable by display name, with only
+  ``role``, ``display_name``, ``definition_kind`` and ``scope_types``. It does not count users or
+  return the permission and category catalogs. ``scope_types`` is optional and defaults to the
+  scope types the caller can view.
+* Added ``get_role_options`` to the public API to list those roles.
 
 Changed
 ========

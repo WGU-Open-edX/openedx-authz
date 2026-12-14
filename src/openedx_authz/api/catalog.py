@@ -15,7 +15,13 @@ from openedx_authz.models.schema import (
     AuthzRoleDefinitionQuerySet,
 )
 
-__all__ = ["get_permission_catalog", "get_category_catalog", "get_role_catalog", "get_role_catalog_entry"]
+__all__ = [
+    "get_permission_catalog",
+    "get_category_catalog",
+    "get_role_catalog",
+    "get_role_catalog_entry",
+    "get_role_options",
+]
 
 
 def get_permission_catalog(scope_types: list[str]) -> list[AuthzPermissionDefinition]:
@@ -123,15 +129,46 @@ def get_role_catalog_entry(role_id: str) -> dict:
     return _build_role_entry(role, scope_types)
 
 
-def _roles_in_scope_types(roles: AuthzRoleDefinitionQuerySet, scope_types: list[str]) -> AuthzRoleDefinitionQuerySet:
-    """Return the roles the catalog lists in the scope types, with their visible grants loaded.
+def get_role_options(scope_types: list[str]) -> list[dict]:
+    """Return the roles :func:`get_role_catalog` lists in the given scope types, without their grants.
+
+    Lists the same roles as the catalog, with only the fields needed to pick one, such as in a
+    filter. It reads no grants, permissions, or assignments.
+
+    Args:
+        scope_types (list[str]): The scope types (e.g., ['course-v1', 'lib']).
+
+    Returns:
+        list[dict]: One item per role, ordered by role identifier, with the keys ``role``,
+        ``display_name``, ``definition_kind`` and ``scope_types``, as in :func:`get_role_catalog`.
+    """
+    roles = _listed_roles(AuthzRoleDefinition.objects.visible(), scope_types)
+    return [
+        {
+            "role": role_id,
+            "display_name": display_name,
+            "definition_kind": definition_kind,
+            "scope_types": sorted(set(scopes) & set(scope_types)),
+        }
+        for role_id, display_name, definition_kind, scopes in roles.order_by("role_id").values_list(
+            "role_id", "display_name", "definition_kind", "scopes"
+        )
+    ]
+
+
+def _listed_roles(roles: AuthzRoleDefinitionQuerySet, scope_types: list[str]) -> AuthzRoleDefinitionQuerySet:
+    """Return the roles the catalog lists in the scope types.
 
     A role is listed when it has a grant in the scope types. A custom role left with no grants is
     matched by its resource type as well, so an administrator can still add permissions to it or
     remove it (ADR 0035, ADR 0036).
     """
-    listed = roles.with_grants_in_scope_types(scope_types) | roles.user_defined_in_scope_types(scope_types)
-    return listed.prefetch_grants_in_scope_types(scope_types)
+    return roles.with_grants_in_scope_types(scope_types) | roles.user_defined_in_scope_types(scope_types)
+
+
+def _roles_in_scope_types(roles: AuthzRoleDefinitionQuerySet, scope_types: list[str]) -> AuthzRoleDefinitionQuerySet:
+    """Return the roles :func:`_listed_roles` lists in the scope types, with their visible grants loaded."""
+    return _listed_roles(roles, scope_types).prefetch_grants_in_scope_types(scope_types)
 
 
 def _build_role_entry(role: AuthzRoleDefinition, scope_types: list[str]) -> dict:
@@ -142,9 +179,7 @@ def _build_role_entry(role: AuthzRoleDefinition, scope_types: list[str]) -> dict
         # TODO: translate ``display_name`` (and ``description``) here when runtime schema
         # translation lands (ADR 0020). RoleListView searches and sorts these dicts before
         # serializing, so translating in the serializer instead would make search and sort
-        # match the English names while the user sees the translated ones. In the same change,
-        # switch ``filter_roles`` and ``_role_sort_value`` in ``rest_api/utils.py`` from
-        # ``lower()`` to ``casefold()``, so translated names compare without case (e.g. "ß" vs "SS").
+        # match the English names while the user sees the translated ones.
         "display_name": role.display_name,
         "description": role.description,
         "icon": role.icon,

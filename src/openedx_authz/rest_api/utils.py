@@ -1,5 +1,6 @@
 """Utility functions for the Open edX AuthZ REST API."""
 
+import unicodedata
 from datetime import datetime
 
 from openedx_authz.api.data import (
@@ -207,6 +208,15 @@ def sort_user_assignments(
     return _sort_by_field(assignments, sort_by, order, UserAssignmentSortField)
 
 
+def _fold_text(text: str | None) -> str:
+    """Return ``text`` in a form that compares without case or Unicode composition differences.
+
+    ``casefold()`` matches more than ``lower()`` (e.g. "STRASSE" and "Straße"), and NFC makes a
+    decomposed accent (e.g. "E" followed by U+0301) equal to its composed form ("É").
+    """
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text or "").casefold())
+
+
 def filter_roles(roles: list[dict], search: str | None, definition_kind: str | None) -> list[dict]:
     """Filter role catalog entries by display name and definition kind.
 
@@ -216,7 +226,8 @@ def filter_roles(roles: list[dict], search: str | None, definition_kind: str | N
 
     Args:
         roles (list[dict]): Role catalog entries, as returned by ``get_role_catalog``.
-        search (str | None): Optional case-insensitive substring of ``display_name``.
+        search (str | None): Optional substring of ``display_name``, compared without case or
+            Unicode composition differences (see :func:`_fold_text`).
         definition_kind (str | None): Optional ``DefinitionKind`` value to keep.
 
     Returns:
@@ -225,11 +236,11 @@ def filter_roles(roles: list[dict], search: str | None, definition_kind: str | N
     if not search and not definition_kind:
         return roles
 
-    search = search.lower() if search else None
+    search = _fold_text(search) if search else None
     return [
         role
         for role in roles
-        if (not search or search in (role.get("display_name") or "").lower())
+        if (not search or search in _fold_text(role.get("display_name")))
         and (not definition_kind or role.get("definition_kind") == definition_kind)
     ]
 
@@ -237,7 +248,7 @@ def filter_roles(roles: list[dict], search: str | None, definition_kind: str | N
 def _role_sort_value(role: dict, sort_by: str) -> str | int | datetime | None:
     """Return the value of a role to sort by, or None when the role has no value for the field."""
     if sort_by == RoleSortField.DISPLAY_NAME:
-        return (role.get("display_name") or "").lower()
+        return _fold_text(role.get("display_name"))
     if sort_by == RoleSortField.SCOPE_TYPE:
         return ",".join(role.get("scope_types") or [])
     if sort_by == RoleSortField.USER_COUNT:

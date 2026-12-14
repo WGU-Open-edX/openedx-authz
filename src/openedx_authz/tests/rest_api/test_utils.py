@@ -63,6 +63,16 @@ class TestFilterRoles(TestCase):
 
         self.assertEqual([role["role"] for role in result], expected)
 
+    @data("STRASSE", "straße", "É", "\u00e9", "E\u0301diteur", "e\u0301diteur")
+    def test_ignores_unicode_case_and_composition(self, search: str):
+        """The search matches regardless of case folding ("ß" and "SS") and of composed or decomposed accents."""
+        roles = [
+            _role("custom_strasse", "Straße Éditeur"),
+            _role("custom_plain", "Plain Editor"),
+        ]
+
+        self.assertEqual([role["role"] for role in filter_roles(roles, search, None)], ["custom_strasse"])
+
     def test_does_not_search_the_role_identifier(self):
         """The search matches the display name only, not the role identifier."""
         self.assertEqual(filter_roles(ROLES, "custom", None), [])

@@ -1964,6 +1964,20 @@ class TestRoleListViewCreate(CustomRoleViewTestMixin):
 
         self.assertEqual([role["role"] for role in response.data["results"]], ["custom_library_designer"])
 
+    def test_search_ignores_unicode_case_and_composition(self):
+        """Test that the role list search matches "Straße" for "STRASSE" and a decomposed accent.
+
+        Expected result:
+            - Both searches return the custom role
+        """
+        self.post_role(display_name="Straße Éditeur")
+
+        for search in ("STRASSE", "E\u0301DITEUR"):
+            with self.subTest(search=search):
+                response = self.client.get(self.url, {"scope_types": "lib", "search": search})
+
+                self.assertEqual([role["display_name"] for role in response.data["results"]], ["Straße Éditeur"])
+
     def test_text_is_trimmed(self):
         """Test that surrounding whitespace is dropped and a missing description is empty.
 

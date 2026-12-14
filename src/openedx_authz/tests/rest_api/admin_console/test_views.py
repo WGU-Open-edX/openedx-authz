@@ -1,7 +1,7 @@
 """
 Unit tests for the Admin-Console-specific REST API views.
 
-These views (``ScopesAPIView``, ``AdminConsoleOrgsAPIView``, ``TeamMembersAPIView``,
+These views (``ScopesAPIView``, ``AdminConsoleOrgsAPIView``, ``RoleOptionsAPIView``, ``TeamMembersAPIView``,
 ``TeamMemberAssignmentsAPIView``, ``AssignmentsAPIView``) operate on Authorization's own
 data but are shaped around the Admin Console's specific screens. See
 ``docs/decisions/0026-rest-api-domain-ownership-boundary.rst``.
@@ -15,6 +15,7 @@ from django.urls import reverse
 from organizations.models import Organization
 from rest_framework import status
 
+from openedx_authz import api
 from openedx_authz.api.data import (
     OrgContentLibraryGlobData,
     OrgCourseOverviewGlobData,
@@ -32,11 +33,12 @@ from openedx_authz.authz import (
     LIBRARY_AUTHOR,
     LIBRARY_USER,
     MANAGE_LIBRARY_TEAM,
+    VIEW_LIBRARY,
     VIEW_LIBRARY_TEAM,
 )
 from openedx_authz.models.scopes import get_content_library_model, get_course_overview_model
 from openedx_authz.rest_api.v1.admin_console.views import ScopesAPIView
-from openedx_authz.tests.rest_api.mixins import ViewTestMixin
+from openedx_authz.tests.rest_api.mixins import CustomRoleViewTestMixin, ViewTestMixin
 from openedx_authz.tests.stubs.models import LearningPackage
 
 ContentLibrary = get_content_library_model()
@@ -3107,3 +3109,206 @@ class TestAssignmentsAPIViewPermissions(ViewTestMixin):
         scope_types = {item["scope"].split(":")[0] for item in non_superadmin_items}
         self.assertIn("lib", scope_types)
         self.assertIn("course-v1", scope_types)
+
+
+@ddt
+class TestRoleOptionsAPIView(CustomRoleViewTestMixin):
+    """
+    Test suite for RoleOptionsAPIView.
+
+    Setup summary:
+        - The built-in role definitions are stored, plus a custom library role, "Library Designer".
+        - regular_5 has library_admin in lib:Org3:LIB3, so it can view the library team only.
+        - regular_9 has course_staff in a course, so it can view the course team only.
+        - regular_10 has no assignments.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        """Give regular_9 a course role."""
+        super().setUpClass()
+        cls._assign_roles_to_users(
+            [{"subject_name": "regular_9", "role_name": COURSE_STAFF.external_key, "scope_name": COURSE_SCOPE_ORG1}]
+        )
+
+    @classmethod
+    def setUpTestData(cls):
+        """Create a custom library role."""
+        super().setUpTestData()
+        api.create_custom_role("Library Designer", "", "lib", [VIEW_LIBRARY.identifier])
+
+    def setUp(self):
+        """Set up test fixtures."""
+        super().setUp()
+        self.url = reverse("openedx_authz:role-option-list")
+
+    def _get_all(self, query_params: dict) -> list[dict]:
+        """Return the results of every page of the endpoint, in order."""
+        results = []
+        page = 1
+        while True:
+            response = self.client.get(self.url, {**query_params, "page": page, "page_size": 3})
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            results.extend(response.data["results"])
+            if not response.data["next"]:
+                return results
+            page += 1
+
+    @staticmethod
+    def _expected(scope_types: list[str]) -> list[dict]:
+        """Return the role options of the scope types, ordered as the endpoint orders them."""
+        return sorted(api.get_role_options(scope_types), key=lambda role: (role["display_name"].lower(), role["role"]))
+
+    @data(
+        ("admin_1", ["course-v1", "lib"]),
+        ("regular_5", ["lib"]),
+        ("regular_9", ["course-v1"]),
+    )
+    @unpack
+    def test_defaults_to_the_scope_types_the_user_can_view(self, username: str, scope_types: list[str]):
+        """Without ``scope_types``, the endpoint lists the roles of the scope types the user can view.
+
+        Expected result:
+            - Returns every role of those scope types, across pages, ordered by display name
+        """
+        self.client.force_authenticate(user=User.objects.get(username=username))
+
+        self.assertEqual(self._get_all({}), self._expected(scope_types))
+
+    @data(["lib"], ["course-v1"], ["course-v1", "lib"])
+    def test_requested_scope_types_list_the_role_catalog_roles(self, scope_types: list[str]):
+        """The endpoint lists the roles the role catalog lists in the requested scope types.
+
+        Expected result:
+            - Returns the same role identifiers as ``get_role_catalog``, with the custom role in ``lib``
+        """
+        results = self._get_all({"scope_types": ",".join(scope_types)})
+
+        self.assertEqual(
+            sorted(role["role"] for role in results),
+            sorted(role["role"] for role in api.get_role_catalog(scope_types)),
+        )
+        self.assertEqual("Library Designer" in [role["display_name"] for role in results], "lib" in scope_types)
+
+    def test_response_shape(self):
+        """Each result has only the fields needed to pick a role.
+
+        Expected result:
+            - Returns role, display_name, definition_kind and scope_types
+        """
+        response = self.client.get(self.url, {"scope_types": "lib", "search": "library designer"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        (role,) = response.data["results"]
+        self.assertEqual(
+            role,
+            {
+                "role": role["role"],
+                "display_name": "Library Designer",
+                "definition_kind": "user_defined",
+                "scope_types": ["lib"],
+            },
+        )
+
+    @data(
+        ("designer", ["Library Designer"]),
+        ("  DESIGNER ", ["Library Designer"]),
+        ("nonexistent", []),
+    )
+    @unpack
+    def test_search_matches_the_display_name_ignoring_case(self, search: str, expected_names: list[str]):
+        """``search`` keeps the roles whose display name contains it, ignoring case and surrounding spaces.
+
+        Expected result:
+            - Returns only the matching roles
+        """
+        response = self.client.get(self.url, {"scope_types": "lib", "search": search})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([role["display_name"] for role in response.data["results"]], expected_names)
+
+    @data(
+        # Unauthenticated
+        (None, None, status.HTTP_401_UNAUTHORIZED),
+        # Staff and superusers can view every scope type
+        ("admin_1", None, status.HTTP_200_OK),
+        ("admin_1", "course-v1,lib", status.HTTP_200_OK),
+        # Library team viewers can only request libraries
+        ("regular_5", None, status.HTTP_200_OK),
+        ("regular_5", "", status.HTTP_200_OK),
+        ("regular_5", "lib", status.HTTP_200_OK),
+        ("regular_5", "course-v1", status.HTTP_403_FORBIDDEN),
+        ("regular_5", "course-v1,lib", status.HTTP_403_FORBIDDEN),
+        # Course team viewers can only request courses
+        ("regular_9", None, status.HTTP_200_OK),
+        ("regular_9", "course-v1", status.HTTP_200_OK),
+        ("regular_9", "lib", status.HTTP_403_FORBIDDEN),
+        # Users who can view no team are denied
+        ("regular_10", None, status.HTTP_403_FORBIDDEN),
+        ("regular_10", "lib", status.HTTP_403_FORBIDDEN),
+    )
+    @unpack
+    def test_permissions(self, username: str | None, scope_types: str | None, status_code: int):
+        """The user needs the view team permission of each requested scope type, or of any when none is requested.
+
+        An empty ``scope_types`` counts as none requested.
+
+        Expected result:
+            - Returns the expected status code
+        """
+        self.client.force_authenticate(user=User.objects.filter(username=username).first())
+        query_params = {} if scope_types is None else {"scope_types": scope_types}
+
+        response = self.client.get(self.url, query_params)
+
+        self.assertEqual(response.status_code, status_code)
+
+    def test_search_ignores_unicode_case_and_composition(self):
+        """``search`` matches "Straße" for "STRASSE", and a composed accent for a decomposed one.
+
+        Expected result:
+            - Both searches return the custom role
+        """
+        api.create_custom_role("Straße Éditeur", "", "lib", [VIEW_LIBRARY.identifier])
+
+        for search in ("STRASSE", "E\u0301DITEUR"):
+            with self.subTest(search=search):
+                response = self.client.get(self.url, {"scope_types": "lib", "search": search})
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual([role["display_name"] for role in response.data["results"]], ["Straße Éditeur"])
+
+    def test_default_scope_types_are_looked_up_once_per_request(self):
+        """Without ``scope_types``, the permission check and the view share one lookup per scope type.
+
+        Expected result:
+            - Checks the view team permission once for each supported scope type
+        """
+        self.client.force_authenticate(user=User.objects.get(username="regular_5"))
+
+        with patch.object(
+            api, "get_scopes_for_user_and_permission", wraps=api.get_scopes_for_user_and_permission
+        ) as mock_lookup:
+            response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(mock_lookup.call_count, 2)
+
+    @data(
+        ("admin_1", status.HTTP_400_BAD_REQUEST),
+        ("regular_5", status.HTTP_403_FORBIDDEN),
+    )
+    @unpack
+    def test_unsupported_scope_types(self, username: str, status_code: int):
+        """An unsupported ``scope_types`` is a 400 for privileged users and denied for other users.
+
+        Expected result:
+            - Returns the expected status code for every unsupported value
+        """
+        self.client.force_authenticate(user=User.objects.get(username=username))
+
+        for scope_types in ("global", "library", "lib,global", "lib,"):
+            with self.subTest(scope_types=scope_types):
+                response = self.client.get(self.url, {"scope_types": scope_types})
+
+                self.assertEqual(response.status_code, status_code)

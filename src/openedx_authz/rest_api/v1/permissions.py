@@ -419,6 +419,47 @@ class ScopeTypePermission(UserScopesPermission):
         return permission is not None and self.has_permission_in_any_scope(user, permission)
 
 
+class OptionalScopeTypePermission(ScopeTypePermission):
+    """Permission handler for endpoints whose ``scope_types`` is optional.
+
+    With ``scope_types``, it checks the same as ``ScopeTypePermission``. Without it, the user must
+    hold the permission of at least one scope type, and the view lists only the scope types returned
+    by :meth:`get_viewable_scope_types`. An empty ``scope_types`` counts as missing, as the view
+    serializer treats it. Superusers and staff are always granted access.
+    """
+
+    VIEWABLE_SCOPE_TYPES_ATTR: ClassVar[str] = "authz_viewable_scope_types"
+    """Request attribute that caches :meth:`get_viewable_scope_types` for the request."""
+
+    def has_scoped_permission(self, request, view) -> bool:
+        """Check the requested scope types, or that the user may read at least one scope type.
+
+        Returns:
+            bool: True if the user may read every requested scope type or, when none is requested,
+                at least one scope type.
+        """
+        if request.query_params.get("scope_types"):
+            return super().has_scoped_permission(request, view)
+        return bool(self.get_viewable_scope_types(request))
+
+    def get_viewable_scope_types(self, request) -> list[str]:
+        """Return the supported scope types the requesting user may read, in ``ScopesTypeField`` order.
+
+        Superusers and staff may read every supported scope type. The result is cached on the
+        request, so the view can call this after the permission check without repeating the
+        permission lookups.
+        """
+        cached = getattr(request, self.VIEWABLE_SCOPE_TYPES_ATTR, None)
+        if cached is not None:
+            return cached
+        user = request.user
+        scope_types = ScopesTypeField.values()
+        if not self.is_privileged(user):
+            scope_types = [scope_type for scope_type in scope_types if self.has_scope_type_permission(user, scope_type)]
+        setattr(request, self.VIEWABLE_SCOPE_TYPES_ATTR, scope_types)
+        return scope_types
+
+
 class RoleScopeTypePermission(ScopeTypePermission):
     """Permission handler for endpoints about one role, checked against the role the view loads.
 

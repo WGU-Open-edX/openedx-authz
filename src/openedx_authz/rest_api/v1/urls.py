@@ -29,6 +29,7 @@ admin_console_urlpatterns = [
     ),
     path("assignments/", admin_console_views.AssignmentsAPIView.as_view(), name="assignment-list"),
     path("scopes/", admin_console_views.ScopesAPIView.as_view(), name="scope-list"),
+    path("role-options/", admin_console_views.RoleOptionsAPIView.as_view(), name="role-option-list"),
 ]
 
 course_authoring_urlpatterns = [

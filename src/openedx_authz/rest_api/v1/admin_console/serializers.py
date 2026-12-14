@@ -6,11 +6,13 @@ from rest_framework import serializers
 
 from openedx_authz import api
 from openedx_authz.api.data import UserAssignments
+from openedx_authz.constants import DefinitionKind
 from openedx_authz.rest_api.data import (
     AssignmentSortField,
     ScopesTypeField,
     UserAssignmentSortField,
 )
+from openedx_authz.rest_api.utils import parse_scope_types
 from openedx_authz.rest_api.v1.fields import (
     CaseSensitiveCommaSeparatedListField,
     CommaSeparatedListField,
@@ -23,6 +25,29 @@ class OrgMixin(serializers.Serializer):  # pylint: disable=abstract-method
     """Mixin providing org field functionality."""
 
     org = serializers.CharField(required=False, max_length=255)
+
+
+class ScopeTypesMixin(serializers.Serializer):  # pylint: disable=abstract-method
+    """Mixin providing an optional ``scope_types`` filter, a comma-separated list of scope types.
+
+    When the parameter is missing or empty, ``scope_types`` is left out of the validated data.
+    """
+
+    scope_types = serializers.CharField(required=False)
+
+    def validate_scope_types(self, value: str) -> list[str]:
+        """Convert the comma-separated scope types to a list of unique, supported scope types.
+
+        Raises:
+            serializers.ValidationError: If a value is empty or is not a supported scope type.
+        """
+        scope_types = parse_scope_types(value)
+        if scope_types is None:
+            raise serializers.ValidationError(
+                f"Must be a comma-separated list of supported scope types: {', '.join(ScopesTypeField.values())}.",
+                code="invalid_choice",
+            )
+        return scope_types
 
 
 class ListScopesQuerySerializer(OrgMixin):  # pylint: disable=abstract-method
@@ -245,3 +270,18 @@ class ScopeSerializer(serializers.Serializer):  # pylint: disable=abstract-metho
         """Get the org for the given scope."""
         org = self.context.get("org_map", {}).get(obj["org_name"])
         return OrganizationSerializer(org).data if org else None
+
+
+class ListRoleOptionsQuerySerializer(ScopeTypesMixin):  # pylint: disable=abstract-method
+    """Serializer for validating the query parameters of RoleOptionsAPIView."""
+
+    search = LowercaseCharField(required=False, default=None)
+
+
+class RoleOptionSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """A role that can be picked in the Admin Console, such as in the roles filter."""
+
+    role = serializers.CharField(max_length=255)
+    display_name = serializers.CharField()
+    definition_kind = serializers.ChoiceField(choices=[(e.value, e.name) for e in DefinitionKind])
+    scope_types = serializers.ListField(child=serializers.CharField(max_length=255))

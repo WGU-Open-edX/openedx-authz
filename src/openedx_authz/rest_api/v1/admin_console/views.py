@@ -22,6 +22,7 @@ from rest_framework import filters, generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from openedx_authz.api.catalog import get_role_options
 from openedx_authz.api.data import (
     ContentLibraryData,
     CourseOverviewData,
@@ -43,9 +44,14 @@ from openedx_authz.authz import (
     VIEW_LIBRARY_TEAM,
 )
 from openedx_authz.models.scopes import get_content_library_model, get_course_overview_model
-from openedx_authz.rest_api.data import ScopesQuerySetFields, ScopesTypeField
+from openedx_authz.rest_api.data import RoleSortField, ScopesQuerySetFields, ScopesTypeField, SortOrder
 from openedx_authz.rest_api.decorators import authz_permissions, view_auth_classes
-from openedx_authz.rest_api.utils import inject_org_display_names, inject_scope_display_names
+from openedx_authz.rest_api.utils import (
+    filter_roles,
+    inject_org_display_names,
+    inject_scope_display_names,
+    sort_roles,
+)
 from openedx_authz.rest_api.v1.admin_console.filters import (
     TeamMemberAssignmentsOrderingFilter,
     TeamMemberOrderingFilter,
@@ -55,16 +61,18 @@ from openedx_authz.rest_api.v1.admin_console.filters import (
 )
 from openedx_authz.rest_api.v1.admin_console.serializers import (
     ListAssignmentsQuerySerializer,
+    ListRoleOptionsQuerySerializer,
     ListScopesQuerySerializer,
     ListTeamMemberAssignmentsQuerySerializer,
     ListTeamMembersSerializer,
+    RoleOptionSerializer,
     ScopeSerializer,
     TeamMemberAssignmentInlineSerializer,
     TeamMemberSerializer,
     TeamMemberUserAssignmentSerializer,
 )
 from openedx_authz.rest_api.v1.paginators import AuthZAPIViewPagination
-from openedx_authz.rest_api.v1.permissions import AnyScopePermission
+from openedx_authz.rest_api.v1.permissions import AnyScopePermission, OptionalScopeTypePermission
 
 logger = logging.getLogger(__name__)
 
@@ -506,6 +514,105 @@ class ScopesAPIView(generics.ListAPIView):
 
         # Union the requested querysets and sort by org at the DB level.
         return self._build_queryset(courses_qs, libraries_qs)
+
+
+@view_auth_classes()
+class RoleOptionsAPIView(APIView):
+    """
+    API view for listing the roles that can be picked in the Admin Console.
+    This API is used on the roles filter of the Admin Console.
+
+    Lists the same roles as the role catalog (``GET /api/authz/v1/roles/``), with only the fields
+    needed to pick one. It does not count users or return the permission and category catalogs.
+
+    **Endpoints**
+
+    - GET: Retrieve the roles of one or more scope types
+
+    **Query Parameters**
+
+    - scope_types (Optional): Comma-separated list of scope types, each ``course-v1`` or ``lib``.
+      Defaults to the scope types the requesting user can view.
+    - search (Optional): Case-insensitive search on the role display name
+    - page (Optional): Page number for pagination
+    - page_size (Optional): Number of items per page
+
+    **Response Format**
+
+    Returns a paginated list of roles ordered by display name, then by role, each containing:
+
+    - role: The role identifier
+    - display_name: The role display name
+    - definition_kind: ``static`` or ``user_defined``
+    - scope_types: The requested scope types in which the role can be assigned
+
+    **Authentication and Permissions**
+
+    - Requires authenticated user.
+    - ``course-v1`` requires ``courses.view_course_team`` in any scope.
+    - ``lib`` requires ``content_libraries.view_library_team`` in any scope.
+    - With ``scope_types``, the user must hold the permission of each requested scope type.
+      Without it, the user must hold the permission of at least one scope type.
+    - Staff and superusers can view every scope type.
+
+    **Example Request**
+
+    GET /api/authz/v1/role-options/?scope_types=lib&search=admin&page=1&page_size=10
+
+    **Example Response**::
+
+        {
+            "count": 1,
+            "next": null,
+            "previous": null,
+            "results": [
+                {
+                    "role": "library_admin",
+                    "display_name": "Library Admin",
+                    "definition_kind": "static",
+                    "scope_types": ["lib"]
+                }
+            ]
+        }
+    """
+
+    pagination_class = AuthZAPIViewPagination
+    permission_classes = [OptionalScopeTypePermission]
+
+    @apidocs.schema(
+        parameters=[
+            apidocs.query_parameter(
+                "scope_types",
+                str,
+                description="Comma-separated scope types: `course-v1` and/or `lib`. "
+                "Defaults to the scope types the user can view",
+            ),
+            apidocs.query_parameter("search", str, description="Search roles by display name"),
+            apidocs.query_parameter("page", int, description="Page number for pagination"),
+            apidocs.query_parameter("page_size", int, description="Number of items per page"),
+        ],
+        responses={
+            status.HTTP_200_OK: RoleOptionSerializer(many=True),
+            status.HTTP_400_BAD_REQUEST: "The request parameters are invalid",
+            status.HTTP_401_UNAUTHORIZED: "The user is not authenticated",
+            status.HTTP_403_FORBIDDEN: "The user does not have the required permissions",
+        },
+    )
+    def get(self, request: HttpRequest) -> Response:
+        """Retrieve the roles of the requested scope types, or of the scope types the user can view."""
+        serializer = ListRoleOptionsQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        query_params = serializer.validated_data
+
+        scope_types = query_params.get("scope_types") or OptionalScopeTypePermission().get_viewable_scope_types(request)
+        # Searched and sorted in Python, like the role catalog, so results can match translated
+        # names once static role names are translated (ADR 0036).
+        roles = filter_roles(get_role_options(scope_types), search=query_params["search"], definition_kind=None)
+        roles = sort_roles(roles, sort_by=RoleSortField.DISPLAY_NAME, order=SortOrder.ASC)
+
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(roles, request)
+        return paginator.get_paginated_response(RoleOptionSerializer(page, many=True).data)
 
 
 @view_auth_classes()
