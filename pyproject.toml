@@ -38,7 +38,7 @@ dependencies = [
     "edx-organizations",
     "jsonschema>=4.0",
     "openedx-atlas",
-    "openedx-events",
+    "openedx-events>=11.4.0",
     "openedx-filters>=3.15.0",
     "pycasbin",
 ]

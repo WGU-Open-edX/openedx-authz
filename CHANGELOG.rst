@@ -163,8 +163,7 @@ Added
   ``ROLE_DEFINITION_*`` event on commit, recorded in ``RoleDefinitionAudit`` and shown read-only in
   Django admin. Assignments deleted with a removed role carry its ``change_id`` in the new
   ``RoleAssignmentAudit.role_change_id``. Setting ``AUTHZ_AUDIT_RECORDS_ENABLED`` (on by default)
-  to ``False`` stops writing both audit tables. Requires an ``openedx-events`` release with these
-  events.
+  to ``False`` stops writing both audit tables. Requires ``openedx-events`` 11.4.0 or later.
 
 Changed
 ========
