@@ -1264,7 +1264,7 @@ class TestRoleListView(ViewTestMixin):
         self.client.force_authenticate(user=self.admin_user)
         self.url = reverse("openedx_authz:role-list")
         category = AuthzPermissionCategory.objects.create(
-            category_id="library_content", display_name="Content", description="Library content.", icon="BookOpen"
+            category_id="library_content", display_name="Content", description="Library content.", icon="book_open"
         )
         unused_category = AuthzPermissionCategory.objects.create(category_id="unused", display_name="Unused")
         self.assertIsNotNone(unused_category.pk)
@@ -1274,7 +1274,7 @@ class TestRoleListView(ViewTestMixin):
             display_name="View library",
             category=category,
             scopes=["lib"],
-            icon="RemoveRedEye",
+            icon="remove_red_eye",
         )
         edit_library = AuthzPermissionDefinition.objects.create(
             namespace="content_libraries",
@@ -1324,7 +1324,7 @@ class TestRoleListView(ViewTestMixin):
                 "id": "library_content",
                 "display_name": "Content",
                 "description": "Library content.",
-                "icon": "BookOpen",
+                "icon": "book_open",
             },
         )
         self.assertEqual(
@@ -1337,7 +1337,7 @@ class TestRoleListView(ViewTestMixin):
                 "id": "content_libraries.view_library",
                 "display_name": "View library",
                 "description": "",
-                "icon": "RemoveRedEye",
+                "icon": "remove_red_eye",
                 "category_id": "library_content",
                 "scope_types": ["lib"],
                 "depends_on": [],

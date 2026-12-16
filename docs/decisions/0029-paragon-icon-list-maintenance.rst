@@ -4,7 +4,7 @@
 Status
 ******
 
-**Draft**
+**Superseded** by `ADR 0039`_
 
 Context
 *******
@@ -86,3 +86,10 @@ References
 .. _ADR 0017: 0017-static-authorization-schema.rst
 .. _Paragon icons: https://paragon-openedx.netlify.app/components/icon/
 .. _frontend-app-admin-console: https://github.com/openedx/frontend-app-admin-console
+
+Addendum: Superseded (2026-11-29)
+*********************************
+
+`ADR 0039`_ supersedes this decision. ``openedx-authz`` now validates ``icon`` values against its own icon set. The copied Paragon list, the generator script, and the ``paragon_icons`` and ``paragon_icons_check`` make targets described above have been removed.
+
+.. _ADR 0039: 0039-authz-icon-set.rst

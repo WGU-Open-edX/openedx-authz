@@ -7,11 +7,11 @@ permission_categories:
   - id: course_learner_extensions
     display_name: Learner extensions
     description: Permissions for viewing and managing individual learner extensions in the Instructor Dashboard.
-    icon: Event
+    icon: event
   - id: course_cohorts_content_groups
     display_name: Cohorts & content groups
     description: Permissions for organizing learners into cohorts in the Instructor Dashboard and configuring content groups in Studio.
-    icon: Groups
+    icon: groups
 
 permissions:
   - namespace: courses
@@ -21,7 +21,7 @@ permissions:
     category_id: course_access_content
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: view_learner_course_status
     display_name: View learner course status
@@ -29,7 +29,7 @@ permissions:
     category_id: course_access_content
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: view_learner_extensions
     display_name: View learner extensions
@@ -37,7 +37,7 @@ permissions:
     category_id: course_learner_extensions
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_learner_extensions
     display_name: Manage learner extensions
@@ -45,7 +45,7 @@ permissions:
     category_id: course_learner_extensions
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
     depends_on:
       - courses.view_learner_course_status
   - namespace: courses
@@ -55,7 +55,7 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_cohorts
     display_name: Manage cohorts
@@ -63,4 +63,4 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings

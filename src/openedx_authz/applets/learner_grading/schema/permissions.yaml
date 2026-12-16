@@ -7,7 +7,7 @@ permission_categories:
   - id: course_learner_grading
     display_name: Learner grading
     description: Permissions for viewing learner grades and using grading tools in the Instructor Dashboard.
-    icon: Grading
+    icon: grading
 
 permissions:
   - namespace: courses
@@ -17,7 +17,7 @@ permissions:
     category_id: course_learner_grading
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     depends_on:
       - courses.view_course_info
   - namespace: courses
@@ -27,7 +27,7 @@ permissions:
     category_id: course_learner_grading
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
     depends_on:
       - courses.view_learner_course_status
   - namespace: courses
@@ -37,6 +37,6 @@ permissions:
     category_id: course_learner_grading
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
     depends_on:
       - courses.manage_learner_grading

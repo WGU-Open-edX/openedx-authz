@@ -275,9 +275,13 @@ class TestSchemaSyntaxValidator:
         """A permission missing its required category is an error."""
         assert validation_messages(permission_data(category_id=""))
 
-    @pytest.mark.parametrize("icon", ["remove_red_eye", "removeRedEye", "Remove-Red-Eye", "9Mp lowercase"])
-    def test_non_pascalcase_icon_is_error(self, icon):
-        """An icon name that is not PascalCase is rejected before the export check."""
+    def test_snake_case_icon_is_allowed(self):
+        """Icon identifiers use lowercase snake case (ADR 0039)."""
+        assert not validation_messages(category_data(icon="remove_red_eye"))
+
+    @pytest.mark.parametrize("icon", ["RemoveRedEye", "removeRedEye", "remove-red-eye", "remove__eye", "9_eye"])
+    def test_non_snake_case_icon_is_error(self, icon):
+        """An icon identifier in any other format is rejected before the membership check."""
         assert validation_messages(category_data(icon=icon))
 
     @pytest.mark.parametrize("builder", [category_data, permission_data])
@@ -331,7 +335,7 @@ class TestSchemaSyntaxValidator:
                     }
                 ],
             ),
-            schema_data("permission_categories", [{"id": "cat", "icon": "remove_eye"}]),
+            schema_data("permission_categories", [{"id": "cat", "icon": "RemoveEye"}]),
             schema_data("permission_categories", [{"id": "cat", "icon": 123}]),
         ],
     )

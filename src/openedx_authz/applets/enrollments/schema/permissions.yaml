@@ -1,13 +1,13 @@
 schema_version: "1.0"
 priority: 100
 
-# Icons are Paragon icon names (@openedx/paragon/icons).
+# Icons are identifiers from the Open edX AuthZ icon set (docs/references/icons.rst).
 
 permission_categories:
   - id: course_enrollments
     display_name: Enrollments
     description: Permissions for viewing and managing learner enrollments in the Instructor Dashboard.
-    icon: People
+    icon: people
 
 permissions:
   - namespace: courses
@@ -17,7 +17,7 @@ permissions:
     category_id: course_enrollments
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: enroll_learners
     display_name: Enroll learners
@@ -25,7 +25,7 @@ permissions:
     category_id: course_enrollments
     scopes:
       - course-v1
-    icon: PersonAdd
+    icon: person_add
   - namespace: courses
     name: unenroll_learners
     display_name: Unenroll learners
@@ -33,4 +33,4 @@ permissions:
     category_id: course_enrollments
     scopes:
       - course-v1
-    icon: PersonRemove
+    icon: person_remove

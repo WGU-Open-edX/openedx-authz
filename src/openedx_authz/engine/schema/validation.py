@@ -6,9 +6,8 @@ Per-document checks:
     * Static role IDs do not start with the prefix reserved for custom roles (ADR 0035).
     * Roles with no base permissions are accepted with a warning because
       ``role_extensions`` may contribute their complete permission set.
-    * ``icon`` values, where present, are valid ``@openedx/paragon/icons`` names
-      (ADR 0017 §4). The allowed set is vendored in :mod:`paragon_icons`
-      (regenerate with ``make paragon_icons``; see ADR 0029).
+    * ``icon`` values, where present, belong to the Open edX AuthZ icon set,
+      :data:`openedx_authz.constants.icons.AUTHZ_ICONS` (ADR 0039).
 
 Whole-set checks (after all documents load):
     * Every permission ``category`` references an existing category.
@@ -39,9 +38,9 @@ from __future__ import annotations
 from collections.abc import Container
 
 from openedx_authz.constants import CUSTOM_ROLE_ID_PREFIX, SchemaOriginKind
+from openedx_authz.constants.icons import AUTHZ_ICONS
 from openedx_authz.engine.schema.dependencies import find_cycles, missing_dependencies
 from openedx_authz.engine.schema.issues import IssueLevel, ValidationIssue
-from openedx_authz.engine.schema.paragon_icons import PARAGON_ICON_NAMES
 from openedx_authz.engine.schema.types import (
     CompiledSchema,
     PermissionDefinition,
@@ -415,19 +414,18 @@ class SchemaValidator:
 
     @staticmethod
     def _check_icon(value: str | None, context: str, sid: str) -> list[ValidationIssue]:
-        """Validate an optional Paragon icon name (ADR 0017 §4).
+        """Validate an optional icon identifier (ADR 0039).
 
         JSON Schema owns the value's type and format. This check verifies that
-        the formatted name is one of the vendored ``@openedx/paragon/icons``
-        exports (see :mod:`paragon_icons`, ``make paragon_icons``).
+        the identifier belongs to the Open edX AuthZ icon set.
         """
         if not isinstance(value, str) or not value:
             return []
-        if value not in PARAGON_ICON_NAMES:
+        if value not in AUTHZ_ICONS:
             return [
                 ValidationIssue(
                     IssueLevel.ERROR,
-                    f"{context}: icon {value!r} is not a valid @openedx/paragon/icons name.",
+                    f"{context}: icon {value!r} is not in the Open edX AuthZ icon set.",
                     sid,
                 )
             ]

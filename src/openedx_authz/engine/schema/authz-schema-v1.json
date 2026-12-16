@@ -34,7 +34,7 @@
             "id": "course_content",
             "display_name": "Course content",
             "description": "Permissions for viewing and editing course content.",
-            "icon": "Article"
+            "icon": "article"
           }
         ]
       ]
@@ -56,7 +56,7 @@
             "description": "View course configuration and content.",
             "category_id": "course_content",
             "scopes": ["course-v1"],
-            "icon": "Visibility"
+            "icon": "visibility"
           }
         ]
       ]
@@ -137,10 +137,10 @@
       "examples": ["View course configuration and content."]
     },
     "icon": {
-      "description": "A case-sensitive icon name exported by @openedx/paragon/icons.",
+      "description": "An identifier from the Open edX AuthZ icon set.",
       "type": "string",
-      "pattern": "^[A-Z][A-Za-z0-9]*$",
-      "examples": ["Visibility"]
+      "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+      "examples": ["visibility"]
     },
     "permission_list": {
       "description": "A non-empty list of unique, complete permission identifiers.",
@@ -193,7 +193,7 @@
         },
         "icon": {
           "title": "Category icon",
-          "examples": ["Article"],
+          "examples": ["article"],
           "$ref": "#/$defs/icon"
         },
         "hidden": {
@@ -248,7 +248,7 @@
         },
         "icon": {
           "title": "Permission icon",
-          "examples": ["Visibility"],
+          "examples": ["visibility"],
           "$ref": "#/$defs/icon"
         },
         "hidden": {
@@ -297,7 +297,7 @@
         },
         "icon": {
           "title": "Role icon",
-          "examples": ["Visibility"],
+          "examples": ["visibility"],
           "$ref": "#/$defs/icon"
         },
         "hidden": {
@@ -348,8 +348,8 @@
         },
         "icon": {
           "title": "Extension icon",
-          "description": "A replacement Paragon icon name.",
-          "examples": ["Edit"],
+          "description": "A replacement icon identifier.",
+          "examples": ["edit"],
           "$ref": "#/$defs/icon"
         },
         "hidden": {
@@ -378,7 +378,7 @@
           "id": "course_content",
           "display_name": "Course content",
           "description": "Permissions for viewing and editing course content.",
-          "icon": "Article"
+          "icon": "article"
         }
       ],
       "permissions": [
@@ -389,7 +389,7 @@
           "description": "View course configuration and content.",
           "category_id": "course_content",
           "scopes": ["course-v1"],
-          "icon": "Visibility"
+          "icon": "visibility"
         },
         {
           "namespace": "courses",
@@ -398,7 +398,7 @@
           "description": "Export course configuration and content.",
           "category_id": "course_content",
           "scopes": ["course-v1"],
-          "icon": "Download"
+          "icon": "download"
         }
       ],
       "roles": [

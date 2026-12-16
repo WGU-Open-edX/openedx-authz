@@ -87,7 +87,7 @@ def get_role_catalog(scope_types: list[str]) -> list[dict]:
         - ``role``: The role identifier.
         - ``display_name``: Human-readable name.
         - ``description``: Role description; empty when unknown.
-        - ``icon``: Paragon icon name, or ``None``.
+        - ``icon``: identifier from the Open edX AuthZ icon set, or ``None``.
         - ``definition_kind``: The :class:`DefinitionKind` value of the role.
         - ``permissions``: Sorted identifiers of the permissions the role grants in the scope types,
           without hidden ones.

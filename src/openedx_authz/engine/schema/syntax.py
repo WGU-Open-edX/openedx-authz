@@ -2,7 +2,7 @@
 
 The schemas own supported ``schema_version`` values, required fields,
 identifier and permission-reference formats, scope formats, collection shapes,
-value types, and Paragon icon-name format. Semantic relationship and icon
+value types, and icon identifier format. Semantic relationship and icon
 membership checks remain in :mod:`.validation`.
 
 Each document is validated against the JSON Schema of the ``schema_version`` it

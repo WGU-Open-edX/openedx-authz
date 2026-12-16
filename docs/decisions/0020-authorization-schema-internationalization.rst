@@ -63,3 +63,10 @@ References
 .. _ADR 0017: 0017-static-authorization-schema.rst
 .. _Maintaining translations on an Open edX repository: https://docs.openedx.org/en/latest/developers/how-tos/maintain-translations-in-your-repo.html
 .. _Aspects translation extraction: https://github.com/openedx/tutor-contrib-aspects/blob/main/tutoraspects/translations/translate_utils.py
+
+Addendum: Open edX AuthZ Icon Set (2026-11-29)
+**********************************************
+
+`ADR 0039`_ replaces Paragon icon names with identifiers from the :ref:`Authorization Icon Set`. These identifiers also keep the same value in every language.
+
+.. _ADR 0039: 0039-authz-icon-set.rst

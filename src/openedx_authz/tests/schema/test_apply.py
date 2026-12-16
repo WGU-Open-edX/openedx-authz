@@ -1071,7 +1071,7 @@ class TestDefinitionChangeReport:
 
         recategorized = _doc(
             roles=[role(rid="course_editor", permissions=("courses.view_course",))],
-            categories=[category("cat", display_name="Course content", icon="Article")],
+            categories=[category("cat", display_name="Course content", icon="article")],
         )
         plan = self._plan(enforcer, recategorized)
 

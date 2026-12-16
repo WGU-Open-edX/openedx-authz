@@ -10,47 +10,47 @@ permission_categories:
   - id: course_access_content
     display_name: Course access & content
     description: Permissions for accessing the course, viewing course and learner information, and managing course content.
-    icon: BookOpen
+    icon: book_open
   - id: course_library_updates
     display_name: Library updates
     description: Permissions for reviewing and applying content updates from linked libraries.
-    icon: LibraryBooks
+    icon: library_books
   - id: course_updates_handouts
     display_name: Course updates & handouts
     description: Permissions for viewing and managing course announcements and handouts.
-    icon: Sync
+    icon: sync
   - id: course_pages_resources
     display_name: Pages & resources
     description: Permissions for viewing and managing course pages and additional learning resources.
-    icon: Article
+    icon: article
   - id: course_files
     display_name: Files
     description: Permissions for viewing and managing files and assets uploaded to the course.
-    icon: Folder
+    icon: folder
   - id: course_schedule_details
     display_name: Schedule & details
     description: Permissions for viewing and editing the course schedule and details in Studio.
-    icon: Calendar
+    icon: calendar
   - id: course_grading_settings
     display_name: Grading settings
     description: Permissions for viewing and editing course grading settings.
-    icon: Award
+    icon: award
   - id: course_team
     display_name: Course team
     description: Permissions for viewing course team members and managing course role assignments.
-    icon: Group
+    icon: group
   - id: course_tags_taxonomies
     display_name: Tags
     description: Permissions for managing course tags and exporting tag data.
-    icon: LocalOffer
+    icon: tag
   - id: course_advanced_settings_certificates
     display_name: Advanced settings & certificates
     description: Permissions for viewing and managing advanced course settings and course certificates in Studio.
-    icon: CheckCircle
+    icon: check_circle
   - id: course_import_export
     display_name: Course import & export
     description: Permissions for importing and exporting course content.
-    icon: Download
+    icon: download
 
 permissions:
   - namespace: courses
@@ -60,7 +60,7 @@ permissions:
     category_id: course_access_content
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: edit_course_content
     display_name: Edit course content
@@ -68,7 +68,7 @@ permissions:
     category_id: course_access_content
     scopes:
       - course-v1
-    icon: EditOutline
+    icon: edit_outline
   - namespace: courses
     name: publish_course_content
     display_name: Publish course content
@@ -76,7 +76,7 @@ permissions:
     category_id: course_access_content
     scopes:
       - course-v1
-    icon: DownloadDone
+    icon: download_done
   - namespace: courses
     name: view_library_updates
     display_name: View library updates
@@ -84,7 +84,7 @@ permissions:
     category_id: course_library_updates
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_library_updates
     display_name: Manage library updates
@@ -92,7 +92,7 @@ permissions:
     category_id: course_library_updates
     scopes:
       - course-v1
-    icon: Checklist
+    icon: checklist
   - namespace: courses
     name: view_course_updates
     display_name: View course updates
@@ -100,7 +100,7 @@ permissions:
     category_id: course_updates_handouts
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_course_updates
     display_name: Manage course updates
@@ -108,7 +108,7 @@ permissions:
     category_id: course_updates_handouts
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
   - namespace: courses
     name: view_pages_and_resources
     display_name: View pages & resources
@@ -116,7 +116,7 @@ permissions:
     category_id: course_pages_resources
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_pages_and_resources
     display_name: Manage pages & resources
@@ -124,7 +124,7 @@ permissions:
     category_id: course_pages_resources
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
   - namespace: courses
     name: view_files
     display_name: View files
@@ -132,7 +132,7 @@ permissions:
     category_id: course_files
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: create_files
     display_name: Create files
@@ -140,7 +140,7 @@ permissions:
     category_id: course_files
     scopes:
       - course-v1
-    icon: Plus
+    icon: add
   - namespace: courses
     name: edit_files
     display_name: Edit files
@@ -148,7 +148,7 @@ permissions:
     category_id: course_files
     scopes:
       - course-v1
-    icon: EditOutline
+    icon: edit_outline
   - namespace: courses
     name: delete_files
     display_name: Delete files
@@ -156,7 +156,7 @@ permissions:
     category_id: course_files
     scopes:
       - course-v1
-    icon: Delete
+    icon: delete
   - namespace: courses
     name: view_schedule_and_details
     display_name: View schedule & details
@@ -164,7 +164,7 @@ permissions:
     category_id: course_schedule_details
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: edit_schedule
     display_name: Edit schedule
@@ -172,7 +172,7 @@ permissions:
     category_id: course_schedule_details
     scopes:
       - course-v1
-    icon: EditOutline
+    icon: edit_outline
   - namespace: courses
     name: edit_details
     display_name: Edit course details
@@ -180,7 +180,7 @@ permissions:
     category_id: course_schedule_details
     scopes:
       - course-v1
-    icon: EditOutline
+    icon: edit_outline
   - namespace: courses
     name: view_grading_settings
     display_name: View grading settings
@@ -188,7 +188,7 @@ permissions:
     category_id: course_grading_settings
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: edit_grading_settings
     display_name: Edit grading settings
@@ -196,7 +196,7 @@ permissions:
     category_id: course_grading_settings
     scopes:
       - course-v1
-    icon: EditOutline
+    icon: edit_outline
   - namespace: courses
     name: view_course_team
     display_name: View course team
@@ -204,7 +204,7 @@ permissions:
     category_id: course_team
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_course_team
     display_name: Manage course team
@@ -212,7 +212,7 @@ permissions:
     category_id: course_team
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
   - namespace: courses
     name: view_group_configurations
     display_name: View group configurations
@@ -220,7 +220,7 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_group_configurations
     display_name: Manage group configurations
@@ -228,7 +228,7 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
   - namespace: courses
     name: manage_tags
     display_name: Manage tags
@@ -236,7 +236,7 @@ permissions:
     category_id: course_tags_taxonomies
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
   - namespace: courses
     name: view_advanced_settings
     display_name: View advanced settings
@@ -244,7 +244,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_advanced_settings
     display_name: Manage advanced settings
@@ -252,7 +252,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
   - namespace: courses
     name: view_certificates
     display_name: View certificates
@@ -260,7 +260,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_certificates
     display_name: Manage certificates
@@ -268,7 +268,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
       - course-v1
-    icon: Settings
+    icon: settings
   - namespace: courses
     name: import_course
     display_name: Import course
@@ -276,7 +276,7 @@ permissions:
     category_id: course_import_export
     scopes:
       - course-v1
-    icon: Download
+    icon: arrow_downward
   - namespace: courses
     name: export_course
     display_name: Export course
@@ -284,7 +284,7 @@ permissions:
     category_id: course_import_export
     scopes:
       - course-v1
-    icon: Upload
+    icon: arrow_upward
   - namespace: courses
     name: export_tags
     display_name: Export tags
@@ -292,7 +292,7 @@ permissions:
     category_id: course_tags_taxonomies
     scopes:
       - course-v1
-    icon: Upload
+    icon: arrow_upward
   - namespace: courses
     name: view_checklists
     display_name: View checklists
@@ -300,7 +300,7 @@ permissions:
     category_id: course_access_content
     scopes:
       - course-v1
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: courses
     name: manage_taxonomies
     display_name: Manage taxonomies
@@ -309,4 +309,4 @@ permissions:
     hidden: true
     scopes:
       - course-v1
-    icon: LocalOffer
+    icon: tag

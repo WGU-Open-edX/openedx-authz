@@ -10,19 +10,19 @@ permission_categories:
   - id: library
     display_name: Library
     description: Permissions related to viewing, managing, and publishing the library structure and metadata.
-    icon: CollectionsBookmark
+    icon: collections_bookmark
   - id: library_content
     display_name: Content
     description: Permissions for editing, publishing, and reusing content within the library.
-    icon: Notes
+    icon: notes
   - id: library_team
     display_name: Team
     description: Permissions for viewing and managing users who have access to the library.
-    icon: Group
+    icon: group
   - id: library_collection
     display_name: Collection
     description: Permissions for creating and managing content collections within the library.
-    icon: AutoAwesomeMosaic
+    icon: auto_awesome_mosaic
 
 permissions:
   - namespace: content_libraries
@@ -32,7 +32,7 @@ permissions:
     category_id: library
     scopes:
       - lib
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: content_libraries
     name: manage_library_tags
     display_name: Manage tags
@@ -40,7 +40,7 @@ permissions:
     category_id: library
     scopes:
       - lib
-    icon: Settings
+    icon: settings
     depends_on:
       - content_libraries.edit_library_content
   - namespace: content_libraries
@@ -50,7 +50,7 @@ permissions:
     category_id: library
     scopes:
       - lib
-    icon: Delete
+    icon: delete
     depends_on:
       - content_libraries.edit_library_content
   - namespace: content_libraries
@@ -60,7 +60,7 @@ permissions:
     category_id: library_content
     scopes:
       - lib
-    icon: EditOutline
+    icon: edit_outline
     depends_on:
       - content_libraries.view_library
   - namespace: content_libraries
@@ -70,7 +70,7 @@ permissions:
     category_id: library_content
     scopes:
       - lib
-    icon: DownloadDone
+    icon: download_done
     depends_on:
       - content_libraries.edit_library_content
       - content_libraries.view_library
@@ -81,7 +81,7 @@ permissions:
     category_id: library_content
     scopes:
       - lib
-    icon: SpinnerIcon
+    icon: spinner
     depends_on:
       - content_libraries.view_library
   - namespace: content_libraries
@@ -91,7 +91,7 @@ permissions:
     category_id: library_team
     scopes:
       - lib
-    icon: RemoveRedEye
+    icon: visibility
   - namespace: content_libraries
     name: manage_library_team
     display_name: Manage
@@ -99,7 +99,7 @@ permissions:
     category_id: library_team
     scopes:
       - lib
-    icon: Settings
+    icon: settings
     depends_on:
       - content_libraries.view_library_team
   - namespace: content_libraries
@@ -109,7 +109,7 @@ permissions:
     category_id: library_collection
     scopes:
       - lib
-    icon: Plus
+    icon: add
     depends_on:
       - content_libraries.edit_library_collection
   - namespace: content_libraries
@@ -119,7 +119,7 @@ permissions:
     category_id: library_collection
     scopes:
       - lib
-    icon: EditOutline
+    icon: edit_outline
     depends_on:
       - content_libraries.view_library
   - namespace: content_libraries
@@ -129,6 +129,6 @@ permissions:
     category_id: library_collection
     scopes:
       - lib
-    icon: Delete
+    icon: delete
     depends_on:
       - content_libraries.edit_library_collection

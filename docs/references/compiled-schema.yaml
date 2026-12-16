@@ -287,7 +287,7 @@ permissions:
     category_id: library_collection
     scopes:
     - lib
-    icon: Plus
+    icon: add
     hidden: false
     depends_on:
     - content_libraries.edit_library_collection
@@ -300,7 +300,7 @@ permissions:
     category_id: library
     scopes:
     - lib
-    icon: Delete
+    icon: delete
     hidden: false
     depends_on:
     - content_libraries.edit_library_content
@@ -313,7 +313,7 @@ permissions:
     category_id: library_collection
     scopes:
     - lib
-    icon: Delete
+    icon: delete
     hidden: false
     depends_on:
     - content_libraries.edit_library_collection
@@ -326,7 +326,7 @@ permissions:
     category_id: library_collection
     scopes:
     - lib
-    icon: EditOutline
+    icon: edit_outline
     hidden: false
     depends_on:
     - content_libraries.view_library
@@ -339,7 +339,7 @@ permissions:
     category_id: library_content
     scopes:
     - lib
-    icon: EditOutline
+    icon: edit_outline
     hidden: false
     depends_on:
     - content_libraries.view_library
@@ -352,7 +352,7 @@ permissions:
     category_id: library
     scopes:
     - lib
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on:
     - content_libraries.edit_library_content
@@ -365,7 +365,7 @@ permissions:
     category_id: library_team
     scopes:
     - lib
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on:
     - content_libraries.view_library_team
@@ -378,7 +378,7 @@ permissions:
     category_id: library_content
     scopes:
     - lib
-    icon: DownloadDone
+    icon: download_done
     hidden: false
     depends_on:
     - content_libraries.edit_library_content
@@ -392,7 +392,7 @@ permissions:
     category_id: library_content
     scopes:
     - lib
-    icon: SpinnerIcon
+    icon: spinner
     hidden: false
     depends_on:
     - content_libraries.view_library
@@ -405,7 +405,7 @@ permissions:
     category_id: library
     scopes:
     - lib
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   content_libraries.view_library_team:
@@ -417,7 +417,7 @@ permissions:
     category_id: library_team
     scopes:
     - lib
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.create_files:
@@ -429,7 +429,7 @@ permissions:
     category_id: course_files
     scopes:
     - course-v1
-    icon: Plus
+    icon: add
     hidden: false
     depends_on: []
   courses.delete_files:
@@ -441,7 +441,7 @@ permissions:
     category_id: course_files
     scopes:
     - course-v1
-    icon: Delete
+    icon: delete
     hidden: false
     depends_on: []
   courses.edit_course_content:
@@ -453,7 +453,7 @@ permissions:
     category_id: course_access_content
     scopes:
     - course-v1
-    icon: EditOutline
+    icon: edit_outline
     hidden: false
     depends_on: []
   courses.edit_details:
@@ -465,7 +465,7 @@ permissions:
     category_id: course_schedule_details
     scopes:
     - course-v1
-    icon: EditOutline
+    icon: edit_outline
     hidden: false
     depends_on: []
   courses.edit_files:
@@ -477,7 +477,7 @@ permissions:
     category_id: course_files
     scopes:
     - course-v1
-    icon: EditOutline
+    icon: edit_outline
     hidden: false
     depends_on: []
   courses.edit_grading_settings:
@@ -489,7 +489,7 @@ permissions:
     category_id: course_grading_settings
     scopes:
     - course-v1
-    icon: EditOutline
+    icon: edit_outline
     hidden: false
     depends_on: []
   courses.edit_schedule:
@@ -501,7 +501,7 @@ permissions:
     category_id: course_schedule_details
     scopes:
     - course-v1
-    icon: EditOutline
+    icon: edit_outline
     hidden: false
     depends_on: []
   courses.enroll_learners:
@@ -513,7 +513,7 @@ permissions:
     category_id: course_enrollments
     scopes:
     - course-v1
-    icon: PersonAdd
+    icon: person_add
     hidden: false
     depends_on: []
   courses.export_course:
@@ -525,7 +525,7 @@ permissions:
     category_id: course_import_export
     scopes:
     - course-v1
-    icon: Upload
+    icon: arrow_upward
     hidden: false
     depends_on: []
   courses.export_tags:
@@ -537,7 +537,7 @@ permissions:
     category_id: course_tags_taxonomies
     scopes:
     - course-v1
-    icon: Upload
+    icon: arrow_upward
     hidden: false
     depends_on: []
   courses.import_course:
@@ -549,7 +549,7 @@ permissions:
     category_id: course_import_export
     scopes:
     - course-v1
-    icon: Download
+    icon: arrow_downward
     hidden: false
     depends_on: []
   courses.legacy_beta_tester_permissions:
@@ -561,7 +561,7 @@ permissions:
     category_id: course_legacy
     scopes:
     - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
     hidden: false
     depends_on: []
   courses.legacy_data_researcher_permissions:
@@ -573,7 +573,7 @@ permissions:
     category_id: course_legacy
     scopes:
     - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
     hidden: false
     depends_on: []
   courses.legacy_instructor_role_permissions:
@@ -585,7 +585,7 @@ permissions:
     category_id: course_legacy
     scopes:
     - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
     hidden: false
     depends_on: []
   courses.legacy_limited_staff_role_permissions:
@@ -597,7 +597,7 @@ permissions:
     category_id: course_legacy
     scopes:
     - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
     hidden: false
     depends_on: []
   courses.legacy_staff_role_permissions:
@@ -609,7 +609,7 @@ permissions:
     category_id: course_legacy
     scopes:
     - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
     hidden: false
     depends_on: []
   courses.manage_advanced_settings:
@@ -621,7 +621,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_bulk_learner_grading:
@@ -633,7 +633,7 @@ permissions:
     category_id: course_learner_grading
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on:
     - courses.manage_learner_grading
@@ -646,7 +646,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_cohorts:
@@ -658,7 +658,7 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_course_team:
@@ -670,7 +670,7 @@ permissions:
     category_id: course_team
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_course_updates:
@@ -682,7 +682,7 @@ permissions:
     category_id: course_updates_handouts
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_group_configurations:
@@ -694,7 +694,7 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_learner_extensions:
@@ -706,7 +706,7 @@ permissions:
     category_id: course_learner_extensions
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on:
     - courses.view_learner_course_status
@@ -719,7 +719,7 @@ permissions:
     category_id: course_learner_grading
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on:
     - courses.view_learner_course_status
@@ -732,7 +732,7 @@ permissions:
     category_id: course_library_updates
     scopes:
     - course-v1
-    icon: Checklist
+    icon: checklist
     hidden: false
     depends_on: []
   courses.manage_pages_and_resources:
@@ -744,7 +744,7 @@ permissions:
     category_id: course_pages_resources
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_tags:
@@ -756,7 +756,7 @@ permissions:
     category_id: course_tags_taxonomies
     scopes:
     - course-v1
-    icon: Settings
+    icon: settings
     hidden: false
     depends_on: []
   courses.manage_taxonomies:
@@ -768,7 +768,7 @@ permissions:
     category_id: course_tags_taxonomies
     scopes:
     - course-v1
-    icon: LocalOffer
+    icon: tag
     hidden: true
     depends_on: []
   courses.publish_course_content:
@@ -780,7 +780,7 @@ permissions:
     category_id: course_access_content
     scopes:
     - course-v1
-    icon: DownloadDone
+    icon: download_done
     hidden: false
     depends_on: []
   courses.unenroll_learners:
@@ -792,7 +792,7 @@ permissions:
     category_id: course_enrollments
     scopes:
     - course-v1
-    icon: PersonRemove
+    icon: person_remove
     hidden: false
     depends_on: []
   courses.view_advanced_settings:
@@ -804,7 +804,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_certificates:
@@ -816,7 +816,7 @@ permissions:
     category_id: course_advanced_settings_certificates
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_checklists:
@@ -828,7 +828,7 @@ permissions:
     category_id: course_access_content
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_cohorts:
@@ -840,7 +840,7 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_course:
@@ -852,7 +852,7 @@ permissions:
     category_id: course_access_content
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_course_info:
@@ -864,7 +864,7 @@ permissions:
     category_id: course_access_content
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_course_team:
@@ -876,7 +876,7 @@ permissions:
     category_id: course_team
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_course_updates:
@@ -888,7 +888,7 @@ permissions:
     category_id: course_updates_handouts
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_enrollments:
@@ -900,7 +900,7 @@ permissions:
     category_id: course_enrollments
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_files:
@@ -912,7 +912,7 @@ permissions:
     category_id: course_files
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_gradebook:
@@ -924,7 +924,7 @@ permissions:
     category_id: course_learner_grading
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on:
     - courses.view_course_info
@@ -937,7 +937,7 @@ permissions:
     category_id: course_grading_settings
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_group_configurations:
@@ -949,7 +949,7 @@ permissions:
     category_id: course_cohorts_content_groups
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_learner_course_status:
@@ -961,7 +961,7 @@ permissions:
     category_id: course_access_content
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_learner_extensions:
@@ -973,7 +973,7 @@ permissions:
     category_id: course_learner_extensions
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_library_updates:
@@ -985,7 +985,7 @@ permissions:
     category_id: course_library_updates
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_pages_and_resources:
@@ -997,7 +997,7 @@ permissions:
     category_id: course_pages_resources
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
   courses.view_schedule_and_details:
@@ -1009,7 +1009,7 @@ permissions:
     category_id: course_schedule_details
     scopes:
     - course-v1
-    icon: RemoveRedEye
+    icon: visibility
     hidden: false
     depends_on: []
 categories:
@@ -1017,119 +1017,119 @@ categories:
     applet: course_authoring
     display_name: Course access & content
     description: Permissions for accessing the course, viewing course and learner information, and managing course content.
-    icon: BookOpen
+    icon: book_open
     hidden: false
   course_advanced_settings_certificates:
     applet: course_authoring
     display_name: Advanced settings & certificates
     description: Permissions for viewing and managing advanced course settings and course certificates in Studio.
-    icon: CheckCircle
+    icon: check_circle
     hidden: false
   course_cohorts_content_groups:
     applet: learner_administration
     display_name: Cohorts & content groups
     description: Permissions for organizing learners into cohorts in the Instructor Dashboard and configuring content groups in Studio.
-    icon: Groups
+    icon: groups
     hidden: false
   course_enrollments:
     applet: enrollments
     display_name: Enrollments
     description: Permissions for viewing and managing learner enrollments in the Instructor Dashboard.
-    icon: People
+    icon: people
     hidden: false
   course_files:
     applet: course_authoring
     display_name: Files
     description: Permissions for viewing and managing files and assets uploaded to the course.
-    icon: Folder
+    icon: folder
     hidden: false
   course_grading_settings:
     applet: course_authoring
     display_name: Grading settings
     description: Permissions for viewing and editing course grading settings.
-    icon: Award
+    icon: award
     hidden: false
   course_import_export:
     applet: course_authoring
     display_name: Course import & export
     description: Permissions for importing and exporting course content.
-    icon: Download
+    icon: download
     hidden: false
   course_learner_extensions:
     applet: learner_administration
     display_name: Learner extensions
     description: Permissions for viewing and managing individual learner extensions in the Instructor Dashboard.
-    icon: Event
+    icon: event
     hidden: false
   course_learner_grading:
     applet: learner_grading
     display_name: Learner grading
     description: Permissions for viewing learner grades and using grading tools in the Instructor Dashboard.
-    icon: Grading
+    icon: grading
     hidden: false
   course_legacy:
     applet: course_team_roles
     display_name: Legacy compatibility
     description: Internal compatibility permissions that map legacy course roles to the authorization system. Not shown as individually assignable permissions.
-    icon: DrawShapes
+    icon: draw_shapes
     hidden: true
   course_library_updates:
     applet: course_authoring
     display_name: Library updates
     description: Permissions for reviewing and applying content updates from linked libraries.
-    icon: LibraryBooks
+    icon: library_books
     hidden: false
   course_pages_resources:
     applet: course_authoring
     display_name: Pages & resources
     description: Permissions for viewing and managing course pages and additional learning resources.
-    icon: Article
+    icon: article
     hidden: false
   course_schedule_details:
     applet: course_authoring
     display_name: Schedule & details
     description: Permissions for viewing and editing the course schedule and details in Studio.
-    icon: Calendar
+    icon: calendar
     hidden: false
   course_tags_taxonomies:
     applet: course_authoring
     display_name: Tags
     description: Permissions for managing course tags and exporting tag data.
-    icon: LocalOffer
+    icon: tag
     hidden: false
   course_team:
     applet: course_authoring
     display_name: Course team
     description: Permissions for viewing course team members and managing course role assignments.
-    icon: Group
+    icon: group
     hidden: false
   course_updates_handouts:
     applet: course_authoring
     display_name: Course updates & handouts
     description: Permissions for viewing and managing course announcements and handouts.
-    icon: Sync
+    icon: sync
     hidden: false
   library:
     applet: content_libraries
     display_name: Library
     description: Permissions related to viewing, managing, and publishing the library structure and metadata.
-    icon: CollectionsBookmark
+    icon: collections_bookmark
     hidden: false
   library_collection:
     applet: content_libraries
     display_name: Collection
     description: Permissions for creating and managing content collections within the library.
-    icon: AutoAwesomeMosaic
+    icon: auto_awesome_mosaic
     hidden: false
   library_content:
     applet: content_libraries
     display_name: Content
     description: Permissions for editing, publishing, and reusing content within the library.
-    icon: Notes
+    icon: notes
     hidden: false
   library_team:
     applet: content_libraries
     display_name: Team
     description: Permissions for viewing and managing users who have access to the library.
-    icon: Group
+    icon: group
     hidden: false

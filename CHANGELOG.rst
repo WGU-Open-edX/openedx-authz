@@ -14,6 +14,18 @@ Change Log
 Unreleased
 **********
 
+Changed
+=======
+
+* **Breaking change:** the ``icon`` field of permission categories, permissions, roles and role
+  extensions now takes an identifier from the Open edX AuthZ icon set instead of a Paragon icon
+  name (ADR 0039, which supersedes ADR 0029). Identifiers use lowercase snake case, and any other
+  value fails schema validation, so update the schema files of plugins and deployments before
+  upgrading: for example, ``RemoveRedEye`` becomes ``remove_red_eye``. The role catalog returns
+  the new identifiers, so clients must map them to their own icons. The built-in schema files use
+  the new identifiers, and the copied Paragon list, its generator script and the
+  ``paragon_icons`` and ``paragon_icons_check`` make targets are removed.
+
 Added
 =====
 

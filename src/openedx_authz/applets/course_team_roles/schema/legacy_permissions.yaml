@@ -5,7 +5,7 @@ permission_categories:
   - id: course_legacy
     display_name: Legacy compatibility
     description: Internal compatibility permissions that map legacy course roles to the authorization system. Not shown as individually assignable permissions.
-    icon: DrawShapes
+    icon: draw_shapes
     hidden: true
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
     category_id: course_legacy
     scopes:
       - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
   - namespace: courses
     name: legacy_staff_role_permissions
     display_name: Legacy staff permissions
@@ -24,7 +24,7 @@ permissions:
     category_id: course_legacy
     scopes:
       - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
   - namespace: courses
     name: legacy_limited_staff_role_permissions
     display_name: Legacy limited staff permissions
@@ -32,7 +32,7 @@ permissions:
     category_id: course_legacy
     scopes:
       - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
   - namespace: courses
     name: legacy_data_researcher_permissions
     display_name: Legacy data researcher permissions
@@ -40,7 +40,7 @@ permissions:
     category_id: course_legacy
     scopes:
       - course-v1
-    icon: DrawShapes
+    icon: draw_shapes
   - namespace: courses
     name: legacy_beta_tester_permissions
     display_name: Legacy beta tester permissions
@@ -48,4 +48,4 @@ permissions:
     category_id: course_legacy
     scopes:
       - course-v1
-    icon: DrawShapes
+    icon: draw_shapes

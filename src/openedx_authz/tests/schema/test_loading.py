@@ -28,7 +28,7 @@ permission_categories:
   - id: course_content
     display_name: Course content
     description: Course content permissions.
-    icon: Article
+    icon: article
     hidden: true
 
 permissions:
@@ -398,7 +398,7 @@ class TestFieldCoercion:
     def test_extension_without_hidden_leaves_it_unset(self):
         """An extension that omits ``hidden`` leaves it ``None`` (unchanged)."""
         docs = _load(
-            b"schema_version: '1.0'\npriority: 1\nrole_extensions:\n  - role_id: course_editor\n    icon: Article\n"
+            b"schema_version: '1.0'\npriority: 1\nrole_extensions:\n  - role_id: course_editor\n    icon: article\n"
         )
 
         assert docs[0].role_extensions[0].hidden is None

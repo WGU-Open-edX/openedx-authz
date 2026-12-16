@@ -447,3 +447,10 @@ This addendum amends the ``permissions``, ``roles`` and ``categories`` bullets o
 .. _ADR 0025: 0025-authorization-schema-source-tracking.rst
 .. _ADR 0029: 0029-paragon-icon-list-maintenance.rst
 .. _ADR 0036: 0036-api-contract-for-custom-roles.rst
+
+Addendum: 2026-11-29
+********************
+
+`ADR 0039`_ replaces Paragon icon names with identifiers from the :ref:`Authorization Icon Set`. This replaces the paragraph about icons under "Localization", and the ``icon`` values in the response example are now identifiers such as ``book_open``. The response format does not change: the API returns the stored identifier, or ``null``, and the client maps it to an icon.
+
+.. _ADR 0039: 0039-authz-icon-set.rst

@@ -44,7 +44,7 @@ class CatalogTestCase(TestCase):
         )
 
         cls.editor = AuthzRoleDefinition.objects.create(
-            role_id="editor", display_name="Editor", description="Edits", icon="Edit", scopes=["course-v1", "lib"]
+            role_id="editor", display_name="Editor", description="Edits", icon="edit", scopes=["course-v1", "lib"]
         )
         cls.hidden = AuthzRoleDefinition.objects.create(role_id="hidden_role", display_name="Hidden", hidden=True)
         cls.orphan = AuthzRoleDefinition.objects.create(role_id="orphan", display_name="Orphan")
@@ -235,7 +235,7 @@ class TestGetRoleCatalog(CatalogTestCase):
                     "role": "editor",
                     "display_name": "Editor",
                     "description": "Edits",
-                    "icon": "Edit",
+                    "icon": "edit",
                     "definition_kind": DefinitionKind.STATIC.value,
                     "permissions": ["common.manage_team", "courses.view_course"],
                     "scope_types": ["course-v1"],

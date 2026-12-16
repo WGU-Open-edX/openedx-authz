@@ -4,10 +4,16 @@ Grouped by concern: per-document validation, duplicate severity, identifier and
 scope rules, required fields, extension references, and post-compile validation.
 """
 
+import re
+from pathlib import Path
+
 import pytest
 
+from openedx_authz.constants.icons import AUTHZ_ICONS
 from openedx_authz.engine.schema.compilation import SchemaCompiler
-from openedx_authz.engine.schema.paragon_icons import PARAGON_ICON_NAMES
+from openedx_authz.engine.schema.discovery import SchemaDiscovery
+from openedx_authz.engine.schema.loading import SchemaLoader
+from openedx_authz.engine.schema.parsing import SchemaParser
 from openedx_authz.engine.schema.types import SchemaDocument
 from openedx_authz.engine.schema.validation import SchemaValidator
 
@@ -654,21 +660,18 @@ class TestVisibleDependencyRule:
 
 
 class TestIconRules:
-    """ADR 0017 §4: icon names must be valid @openedx/paragon/icons names."""
+    """ADR 0039: icon values must belong to the Open edX AuthZ icon set."""
 
-    # Pick a known-valid icon name dynamically instead of hardcoding a specific icon.
-    # This makes the tests resilient if a future paragon upgrade removes the icon we
-    # might have chosen. We use the first icon in the frozenset (sorted for stability).
-    _VALID_ICON = sorted(PARAGON_ICON_NAMES)[0]
+    _VALID_ICON = "visibility"
 
     def test_valid_category_icon_has_no_errors(self):
-        """A real Paragon icon name on a category passes validation."""
+        """An identifier from the icon set on a category passes validation."""
         doc = make_document(categories=[category("cat", icon=self._VALID_ICON)])
 
         assert not _errors(SchemaValidator().validate([doc]))
 
     def test_valid_permission_icon_has_no_errors(self):
-        """A real Paragon icon name on a permission passes validation."""
+        """An identifier from the icon set on a permission passes validation."""
         doc = make_document(
             categories=[category("cat")],
             permissions=[permission(cat="cat", icon=self._VALID_ICON)],
@@ -677,13 +680,13 @@ class TestIconRules:
         assert not _errors(SchemaValidator().validate([doc]))
 
     def test_valid_role_icon_has_no_errors(self):
-        """A real Paragon icon name on a role passes validation."""
+        """An identifier from the icon set on a role passes validation."""
         doc = make_document(roles=[role(icon=self._VALID_ICON)])
 
         assert not _errors(SchemaValidator().validate([doc]))
 
     def test_valid_role_extension_icon_has_no_errors(self):
-        """A real Paragon icon name on a role_extension passes validation."""
+        """An identifier from the icon set on a role_extension passes validation."""
         base = make_document(
             "base",
             categories=[category("cat")],
@@ -701,35 +704,43 @@ class TestIconRules:
 
         assert not _errors(SchemaValidator().validate([doc]))
 
-    def test_unknown_but_wellformed_icon_is_error(self):
-        """A PascalCase name that Paragon does not export is rejected."""
-        doc = make_document(categories=[category("cat", icon="NotARealParagonIcon")])
+    @pytest.mark.parametrize("icon", ["arrow_back", "menu", "image", "spinner", "lms_book", "institution"])
+    def test_identifiers_from_the_proposal_are_accepted(self, icon):
+        """Identifiers drop Paragon's naming, including its ``Icon`` suffix."""
+        doc = make_document(categories=[category("cat", icon=icon)])
+
+        assert not _errors(SchemaValidator().validate([doc]))
+
+    @pytest.mark.parametrize("icon", ["not_a_real_icon", "menu_icon", "plus", "local_offer"])
+    def test_unknown_but_wellformed_icon_is_error(self, icon):
+        """A well-formed identifier outside the set is rejected."""
+        doc = make_document(categories=[category("cat", icon=icon)])
 
         messages = [i.message for i in _errors(SchemaValidator().validate([doc]))]
 
-        assert any("is not a valid @openedx/paragon/icons name" in m for m in messages)
+        assert any("is not in the Open edX AuthZ icon set" in m for m in messages)
 
     def test_permission_icon_is_validated(self):
         """A permission's icon is validated and the error names the permission."""
         doc = make_document(
             categories=[category("cat")],
-            permissions=[permission(cat="cat", icon="NotARealParagonIcon")],
+            permissions=[permission(cat="cat", icon="not_a_real_icon")],
         )
 
         messages = [i.message for i in _errors(SchemaValidator().validate([doc]))]
 
         assert any(
-            "permission courses.view_course" in message and "not a valid @openedx/paragon/icons" in message
+            "permission courses.view_course" in message and "is not in the Open edX AuthZ icon set" in message
             for message in messages
         )
 
     def test_role_icon_is_validated(self):
         """A role's icon is validated and the error names the role."""
-        doc = make_document(roles=[role(icon="NotARealParagonIcon")])
+        doc = make_document(roles=[role(icon="not_a_real_icon")])
 
         messages = [i.message for i in _errors(SchemaValidator().validate([doc]))]
 
-        assert any("role course_editor" in m and "not a valid @openedx/paragon/icons" in m for m in messages)
+        assert any("role course_editor" in m and "is not in the Open edX AuthZ icon set" in m for m in messages)
 
     def test_role_extension_icon_is_validated(self):
         """A role_extension may set an icon, so its value is checked too."""
@@ -739,8 +750,23 @@ class TestIconRules:
             permissions=[permission(cat="cat")],
             roles=[role()],
         )
-        ext = make_document("ext", role_extensions=[extension("course_editor", icon="NotARealParagonIcon")])
+        ext = make_document("ext", role_extensions=[extension("course_editor", icon="not_a_real_icon")])
 
         messages = [i.message for i in _errors(SchemaValidator().validate([base, ext]))]
 
         assert any("role_extension course_editor" in m for m in messages)
+
+    def test_shipped_documents_pass_validation(self):
+        """Every authorization document shipped by this package uses the icon set."""
+        documents = SchemaLoader().load(SchemaParser().parse(SchemaDiscovery().discover()))
+
+        assert documents
+        assert not _errors(SchemaValidator().validate(documents))
+
+    def test_documented_icons_match_the_icon_set(self):
+        """The extension API reference lists exactly the identifiers validation accepts."""
+        reference = Path(__file__).parents[4] / "docs" / "references" / "icons.rst"
+
+        documented = re.findall(r"^   \* - ``(\w+)``$", reference.read_text(encoding="utf-8"), re.MULTILINE)
+
+        assert sorted(documented) == sorted(AUTHZ_ICONS)

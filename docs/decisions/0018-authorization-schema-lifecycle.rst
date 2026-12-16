@@ -161,3 +161,10 @@ References
 .. _ADR 0016: 0016-static-and-dynamic-roles.rst
 .. _ADR 0017: 0017-static-authorization-schema.rst
 .. _ADR 0035: 0035-custom-role-persistence.rst
+
+Addendum: Open edX AuthZ Icon Set (2026-11-29)
+**********************************************
+
+`ADR 0039`_ replaces the vendored Paragon icon names in step 5 of the validation phases. Semantic validation checks ``icon`` values against the :ref:`Authorization Icon Set`, which ``openedx-authz`` defines.
+
+.. _ADR 0039: 0039-authz-icon-set.rst

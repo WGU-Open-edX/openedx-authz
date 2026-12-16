@@ -1,6 +1,6 @@
 .PHONY: clean clean_tox compile_translations coverage diff_cover docs dummy_translations \
-        extract_translations fake_translations help pii_check pull_translations paragon_icons compiled_schema \
-        paragon_icons_check quality requirements selfcheck test test-all upgrade validate \
+        extract_translations fake_translations help pii_check pull_translations compiled_schema \
+        quality requirements selfcheck test test-all upgrade validate \
         install_transifex_client
 
 .DEFAULT_GOAL := help
@@ -36,12 +36,6 @@ docs: ## generate Sphinx HTML documentation, including API docs
 upgrade: ## update the uv.lock file with the latest packages satisfying pyproject.toml
 	uv run --with edx-lint edx_lint write_uv_constraints pyproject.toml
 	uv lock --upgrade
-
-paragon_icons: ## regenerate the vendored @openedx/paragon icon-name allow-list (see ADR 0029)
-	python scripts/generate_paragon_icons.py
-
-paragon_icons_check: ## fail if the vendored Paragon icon list is out of date (CI)
-	python scripts/generate_paragon_icons.py --check
 
 compiled_schema: ## regenerate the compiled schema snapshot in docs/references/compiled-schema.yaml
 	python scripts/generate_compiled_schema.py

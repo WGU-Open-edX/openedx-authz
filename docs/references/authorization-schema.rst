@@ -26,7 +26,7 @@ Each schema version has a downloadable authz JSON Schema that describes its fiel
 
 You can also :doc:`browse the generated schema <authorization-schema-json>`. Editors and validation tools can use these files to check YAML files because JSON Schema applies to the data represented by both JSON and YAML.
 
-The JSON Schema checks the structure of one file. The compiler also checks references across the combined schema, registered scope namespaces, available Paragon icons, and conflicts between contributions.
+The JSON Schema checks the structure of one file. The compiler also checks references across the combined schema, registered scope namespaces, the :ref:`Authorization Icon Set`, and conflicts between contributions.
 
 Complete example
 ****************
@@ -42,7 +42,7 @@ The following file defines one category, two permissions, one role, and an exten
      - id: course_content
        display_name: Course content
        description: Permissions for viewing and editing course content.
-       icon: Article
+       icon: article
 
    permissions:
      - namespace: courses
@@ -52,7 +52,7 @@ The following file defines one category, two permissions, one role, and an exten
        category_id: course_content
        scopes:
          - course-v1
-       icon: Visibility
+       icon: visibility
 
      - namespace: courses
        name: view_course_updates
@@ -61,7 +61,7 @@ The following file defines one category, two permissions, one role, and an exten
        category_id: course_content
        scopes:
          - course-v1
-       icon: Visibility
+       icon: visibility
 
    roles:
      - id: course_observer
@@ -130,7 +130,7 @@ A category contains these fields:
    A complete source-language sentence describing the group of permissions.
 
 ``icon``
-   An optional icon name exported by ``@openedx/paragon/icons``. The value is case-sensitive, such as ``Article``.
+   An optional identifier from the :ref:`Authorization Icon Set`, such as ``article``.
 
 ``hidden``
    An optional boolean that defaults to ``false``. A hidden category does not appear in normal discovery and selection interfaces, and neither do the permissions it contains. Hiding does not delete the category or its permissions, remove them from roles, or change permission checks. Role extensions cannot change this field.
@@ -143,7 +143,7 @@ For example:
      - id: library_management
        display_name: Library management
        description: Permissions for managing content libraries.
-       icon: Article
+       icon: article
 
 Permissions
 ***********
@@ -169,7 +169,7 @@ A permission contains these fields:
    The scope namespaces where the permission can apply. These values come from registered ``ScopeData`` types, such as ``course-v1``, ``ccx-v1``, or ``lib``.
 
 ``icon``
-   An optional, case-sensitive icon name exported by ``@openedx/paragon/icons``.
+   An optional identifier from the :ref:`Authorization Icon Set`.
 
 ``hidden``
    An optional boolean that defaults to ``false``. A hidden permission does not appear in normal discovery and selection interfaces or in role details. Hiding does not delete the permission, remove it from roles, or change permission checks. Role extensions cannot change this field.
@@ -250,7 +250,7 @@ A role contains these fields:
    A list of complete permission IDs. The role lists every permission it needs, including every direct and indirect dependency of those permissions (see `Permission dependencies`_).
 
 ``icon``
-   An optional, case-sensitive icon name exported by ``@openedx/paragon/icons``.
+   An optional identifier from the :ref:`Authorization Icon Set`.
 
 ``hidden``
    An optional boolean that defaults to ``false``. A hidden role does not appear in normal role discovery and selection interfaces. Hiding does not delete the role, remove existing assignments, or change permission checks.
@@ -268,7 +268,7 @@ For example:
        permissions:
          - content_libraries.view_library
          - content_libraries.view_library_team
-       icon: Visibility
+       icon: visibility
 
 The Casbin form ``role^library_reviewer`` is an internal value and is not valid as ``roles.id`` or in a ``role_extensions.role_id`` reference.
 

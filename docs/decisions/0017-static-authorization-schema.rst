@@ -177,3 +177,10 @@ References
 .. _Casbin adapters: https://v3.casbin.org/docs/adapters
 .. _JSON Schema: https://json-schema.org/draft/2020-12/json-schema-core
 .. _Paragon icons: https://paragon-openedx.netlify.app/components/icon/
+
+Addendum: Open edX AuthZ Icon Set (2026-11-29)
+**********************************************
+
+`ADR 0039`_ amends the icon rules of this decision. ``icon`` values are no longer Paragon icon names: they are identifiers from the :ref:`Authorization Icon Set`, which ``openedx-authz`` owns. This replaces the Paragon icon name in section 2, the PascalCase ``icon`` values in the examples, and, in section 4, the icon validation rule and the sentence about Paragon renaming or removing an icon. Values outside the set still fail validation.
+
+.. _ADR 0039: 0039-authz-icon-set.rst
