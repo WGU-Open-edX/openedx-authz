@@ -12,3 +12,7 @@ role_extensions:
     add_permissions:
       - courses.view_learner_certificates
       - courses.view_certificate_generation_history
+  - role_id: course_data_researcher
+    add_permissions:
+      - courses.view_learner_certificates
+      - courses.view_certificate_generation_history

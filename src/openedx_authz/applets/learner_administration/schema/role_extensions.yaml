@@ -26,3 +26,6 @@ role_extensions:
       - courses.view_learner_course_status
       - courses.view_cohorts
       - courses.manage_cohorts
+  - role_id: course_data_researcher
+    add_permissions:
+      - courses.view_course_info

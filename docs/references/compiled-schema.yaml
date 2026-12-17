@@ -105,6 +105,11 @@ roles:
     permissions:
       course_team_roles:
       - courses.legacy_data_researcher_permissions
+      learner_administration:
+      - courses.view_course_info
+      learner_certificates:
+      - courses.view_certificate_generation_history
+      - courses.view_learner_certificates
   course_editor:
     display_name: Course Editor
     description: Can create and edit course content, but cannot publish or change critical course settings.
