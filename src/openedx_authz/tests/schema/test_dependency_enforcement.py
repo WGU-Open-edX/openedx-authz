@@ -34,6 +34,12 @@ INSTRUCTOR_DASHBOARD_G2_ROWS = {
     ("courses.manage_learner_extensions", "courses.view_learner_course_status"),
     ("courses.manage_bulk_learner_grading", "courses.manage_learner_grading"),
     ("courses.view_gradebook", "courses.view_course_info"),
+    ("courses.view_learner_certificates", "courses.view_course_info"),
+    ("courses.view_certificate_generation_history", "courses.view_course_info"),
+    ("courses.manage_learner_certificates", "courses.view_learner_certificates"),
+    ("courses.manage_learner_certificates", "courses.view_certificate_generation_history"),
+    ("courses.manage_student_generated_certificate_settings", "courses.view_learner_certificates"),
+    ("courses.manage_student_generated_certificate_settings", "courses.view_certificate_generation_history"),
 }
 
 BUILT_IN_G2_ROWS = LEGACY_LIBRARY_G2_ROWS | INSTRUCTOR_DASHBOARD_G2_ROWS

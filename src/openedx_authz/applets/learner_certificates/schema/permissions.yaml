@@ -1,0 +1,53 @@
+schema_version: "1.1"
+priority: 100
+
+# Icons are identifiers from the Open edX AuthZ icon set (docs/references/icons.rst).
+permission_categories:
+  - id: course_learner_certificates
+    display_name: Learner certificates
+    description: Permissions for viewing and managing learner certificates in the Instructor Dashboard.
+    icon: workspace_premium
+
+permissions:
+  - namespace: courses
+    name: view_learner_certificates
+    display_name: View learner certificates
+    description: List, search, filter, and inspect certificate records.
+    category_id: course_learner_certificates
+    scopes:
+      - course-v1
+    icon: visibility
+    depends_on:
+      - courses.view_course_info
+  - namespace: courses
+    name: view_certificate_generation_history
+    display_name: View certificate generation history
+    description: View generation and regeneration history.
+    category_id: course_learner_certificates
+    scopes:
+      - course-v1
+    icon: visibility
+    depends_on:
+      - courses.view_course_info
+  - namespace: courses
+    name: manage_learner_certificates
+    display_name: Manage learner certificates
+    description: Generate, regenerate, add and remove exceptions, invalidate, and restore certificates.
+    category_id: course_learner_certificates
+    scopes:
+      - course-v1
+    icon: settings
+    depends_on:
+      - courses.view_learner_certificates
+      - courses.view_certificate_generation_history
+  - namespace: courses
+    name: manage_student_generated_certificate_settings
+    display_name: Manage student-generated certificate settings
+    description: View and change whether learners can generate their own certificates.
+    category_id: course_learner_certificates
+    scopes:
+      - course-v1
+    icon: settings
+    depends_on:
+      - courses.view_learner_certificates
+      - courses.view_certificate_generation_history

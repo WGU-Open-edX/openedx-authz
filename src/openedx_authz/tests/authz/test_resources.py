@@ -19,6 +19,7 @@ EXPECTED_SCHEMA_DIRECTORIES = (
     "openedx_authz/applets/enrollments/schema",
     "openedx_authz/applets/learner_grading/schema",
     "openedx_authz/applets/learner_administration/schema",
+    "openedx_authz/applets/learner_certificates/schema",
 )
 
 

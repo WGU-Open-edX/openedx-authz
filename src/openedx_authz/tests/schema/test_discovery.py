@@ -38,6 +38,8 @@ EXPECTED_BUILTIN_PATHS = {
     "applets/enrollments/schema/role_extensions.yaml",
     "applets/learner_administration/schema/permissions.yaml",
     "applets/learner_administration/schema/role_extensions.yaml",
+    "applets/learner_certificates/schema/permissions.yaml",
+    "applets/learner_certificates/schema/role_extensions.yaml",
     "applets/learner_grading/schema/permissions.yaml",
     "applets/learner_grading/schema/role_extensions.yaml",
 }

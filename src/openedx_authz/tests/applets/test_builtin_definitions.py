@@ -96,3 +96,6 @@ class TestBuiltinAppletDefinitions:
         assert compiled.permissions["courses.view_cohorts"].sources[0].module == (
             "openedx_authz.applets.learner_administration.schema"
         )
+        assert compiled.permissions["courses.view_learner_certificates"].sources[0].module == (
+            "openedx_authz.applets.learner_certificates.schema"
+        )

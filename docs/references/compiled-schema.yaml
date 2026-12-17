@@ -55,6 +55,11 @@ roles:
       - courses.view_course_info
       - courses.view_learner_course_status
       - courses.view_learner_extensions
+      learner_certificates:
+      - courses.manage_learner_certificates
+      - courses.manage_student_generated_certificate_settings
+      - courses.view_certificate_generation_history
+      - courses.view_learner_certificates
       learner_grading:
       - courses.manage_bulk_learner_grading
       - courses.manage_learner_grading
@@ -207,6 +212,9 @@ roles:
       - courses.view_course_info
       - courses.view_learner_course_status
       - courses.view_learner_extensions
+      learner_certificates:
+      - courses.view_certificate_generation_history
+      - courses.view_learner_certificates
       learner_grading:
       - courses.manage_learner_grading
       - courses.view_gradebook
@@ -697,6 +705,20 @@ permissions:
     icon: settings
     hidden: false
     depends_on: []
+  courses.manage_learner_certificates:
+    applet: learner_certificates
+    namespace: courses
+    name: manage_learner_certificates
+    display_name: Manage learner certificates
+    description: Generate, regenerate, add and remove exceptions, invalidate, and restore certificates.
+    category_id: course_learner_certificates
+    scopes:
+    - course-v1
+    icon: settings
+    hidden: false
+    depends_on:
+    - courses.view_certificate_generation_history
+    - courses.view_learner_certificates
   courses.manage_learner_extensions:
     applet: learner_administration
     namespace: courses
@@ -747,6 +769,20 @@ permissions:
     icon: settings
     hidden: false
     depends_on: []
+  courses.manage_student_generated_certificate_settings:
+    applet: learner_certificates
+    namespace: courses
+    name: manage_student_generated_certificate_settings
+    display_name: Manage student-generated certificate settings
+    description: View and change whether learners can generate their own certificates.
+    category_id: course_learner_certificates
+    scopes:
+    - course-v1
+    icon: settings
+    hidden: false
+    depends_on:
+    - courses.view_certificate_generation_history
+    - courses.view_learner_certificates
   courses.manage_tags:
     applet: course_authoring
     namespace: courses
@@ -807,6 +843,19 @@ permissions:
     icon: visibility
     hidden: false
     depends_on: []
+  courses.view_certificate_generation_history:
+    applet: learner_certificates
+    namespace: courses
+    name: view_certificate_generation_history
+    display_name: View certificate generation history
+    description: View generation and regeneration history.
+    category_id: course_learner_certificates
+    scopes:
+    - course-v1
+    icon: visibility
+    hidden: false
+    depends_on:
+    - courses.view_course_info
   courses.view_certificates:
     applet: course_authoring
     namespace: courses
@@ -952,6 +1001,19 @@ permissions:
     icon: visibility
     hidden: false
     depends_on: []
+  courses.view_learner_certificates:
+    applet: learner_certificates
+    namespace: courses
+    name: view_learner_certificates
+    display_name: View learner certificates
+    description: List, search, filter, and inspect certificate records.
+    category_id: course_learner_certificates
+    scopes:
+    - course-v1
+    icon: visibility
+    hidden: false
+    depends_on:
+    - courses.view_course_info
   courses.view_learner_course_status:
     applet: learner_administration
     namespace: courses
@@ -1054,6 +1116,12 @@ categories:
     display_name: Course import & export
     description: Permissions for importing and exporting course content.
     icon: download
+    hidden: false
+  course_learner_certificates:
+    applet: learner_certificates
+    display_name: Learner certificates
+    description: Permissions for viewing and managing learner certificates in the Instructor Dashboard.
+    icon: workspace_premium
     hidden: false
   course_learner_extensions:
     applet: learner_administration

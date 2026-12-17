@@ -1,0 +1,14 @@
+schema_version: "1.0"
+priority: 100
+
+role_extensions:
+  - role_id: course_admin
+    add_permissions:
+      - courses.view_learner_certificates
+      - courses.view_certificate_generation_history
+      - courses.manage_learner_certificates
+      - courses.manage_student_generated_certificate_settings
+  - role_id: course_staff
+    add_permissions:
+      - courses.view_learner_certificates
+      - courses.view_certificate_generation_history

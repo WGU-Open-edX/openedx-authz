@@ -27,6 +27,8 @@ from openedx_authz.applets.enrollments.constants import *
 from openedx_authz.applets.enrollments.constants import __all__ as _enrollments_constants
 from openedx_authz.applets.learner_administration.constants import *
 from openedx_authz.applets.learner_administration.constants import __all__ as _learner_administration_constants
+from openedx_authz.applets.learner_certificates.constants import *
+from openedx_authz.applets.learner_certificates.constants import __all__ as _learner_certificates_constants
 from openedx_authz.applets.learner_grading.constants import *
 from openedx_authz.applets.learner_grading.constants import __all__ as _learner_grading_constants
 
@@ -40,6 +42,7 @@ SCHEMA_DIRECTORIES: tuple[str, ...] = (
     "openedx_authz/applets/enrollments/schema",
     "openedx_authz/applets/learner_grading/schema",
     "openedx_authz/applets/learner_administration/schema",
+    "openedx_authz/applets/learner_certificates/schema",
 )
 
 __all__ = [
@@ -50,6 +53,7 @@ __all__ = [
     *_course_team_constants,
     *_enrollments_constants,
     *_learner_administration_constants,
+    *_learner_certificates_constants,
     *_learner_grading_constants,
 ]
 

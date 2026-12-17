@@ -87,6 +87,12 @@ class TestImports(TestCase):
                 "COURSES_VIEW_COURSE_INFO",
                 "COURSES_VIEW_LEARNER_COURSE_STATUS",
             ),
+            "openedx_authz.applets.learner_certificates.constants": (
+                "COURSES_VIEW_LEARNER_CERTIFICATES",
+                "COURSES_VIEW_CERTIFICATE_GENERATION_HISTORY",
+                "COURSES_MANAGE_LEARNER_CERTIFICATES",
+                "COURSES_MANAGE_STUDENT_GENERATED_CERTIFICATE_SETTINGS",
+            ),
         }
 
         for module_name, names in applet_constants.items():
