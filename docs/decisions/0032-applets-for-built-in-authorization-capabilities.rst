@@ -87,6 +87,9 @@ Both rules rely on the `edX DDD Bounded Contexts`_ map, which shows the context 
    * - ``learner_administration``
      - Support Learning
      - Course information, learner extensions, and cohorts
+   * - ``learner_certificates``
+     - Learning Credentials
+     - Viewing and managing learner certificates in the Instructor Dashboard
    * - ``course_team_roles``
      - Shared by several bounded contexts
      - Roles held by members of a course team

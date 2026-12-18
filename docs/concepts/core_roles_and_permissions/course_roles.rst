@@ -166,6 +166,16 @@ Permissions for viewing and managing individual learner extensions in the Instru
 - **View learner extensions** (``courses.view_learner_extensions``): Find granted extensions and see the updated due dates.
 - **Manage learner extensions** (``courses.manage_learner_extensions``): Grant or change extensions for individual learners, or restore the original course due dates.
 
+Learner certificates
+====================
+
+Permissions for viewing and managing learner certificates in the Instructor Dashboard.
+
+- **View learner certificates** (``courses.view_learner_certificates``): List, search, filter, and inspect certificate records.
+- **View certificate generation history** (``courses.view_certificate_generation_history``): View generation and regeneration history.
+- **Manage learner certificates** (``courses.manage_learner_certificates``): Generate, regenerate, add and remove exceptions, invalidate, and restore certificates.
+- **Manage student-generated certificate settings** (``courses.manage_student_generated_certificate_settings``): View and change whether learners can generate their own certificates.
+
 .. _Course RP Summary Table:
 
 Roles and Permissions Summary Table
@@ -176,83 +186,89 @@ Roles and Permissions Summary Table
 .. table:: Matrix of Course Roles and Permissions
    :widths: auto
 
-   ============================================= ============== ============== ===================== ==============
-   Permissions                                   Course Admin   Course Staff   Course Editor         Course Auditor
-   ============================================= ============== ============== ===================== ==============
+   ======================================================= ============== ============== ===================== ==============
+   Permissions                                             Course Admin   Course Staff   Course Editor         Course Auditor
+   ======================================================= ============== ============== ===================== ==============
    **Course access & content**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_course                           ✅             ✅             ✅                    ✅
-   courses.edit_course_content                   ✅             ✅             ✅                    ❌
-   courses.publish_course_content                ✅             ✅             ❌                    ❌
-   courses.view_course_info                      ✅             ✅             ❌                    ❌
-   courses.view_checklists                       ✅             ✅             ✅                    ✅
-   courses.view_learner_course_status            ✅             ✅             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_course                                     ✅             ✅             ✅                    ✅
+   courses.edit_course_content                             ✅             ✅             ✅                    ❌
+   courses.publish_course_content                          ✅             ✅             ❌                    ❌
+   courses.view_course_info                                ✅             ✅             ❌                    ❌
+   courses.view_checklists                                 ✅             ✅             ✅                    ✅
+   courses.view_learner_course_status                      ✅             ✅             ❌                    ❌
    **Course team**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_course_team                      ✅             ✅             ✅                    ✅
-   courses.manage_course_team                    ✅             ❌             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_course_team                                ✅             ✅             ✅                    ✅
+   courses.manage_course_team                              ✅             ❌             ❌                    ❌
    **Schedule & details**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_schedule_and_details             ✅             ✅             ✅                    ✅
-   courses.edit_schedule                         ✅             ✅             ❌                    ❌
-   courses.edit_details                          ✅             ✅             ✅                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_schedule_and_details                       ✅             ✅             ✅                    ✅
+   courses.edit_schedule                                   ✅             ✅             ❌                    ❌
+   courses.edit_details                                    ✅             ✅             ✅                    ❌
    **Advanced settings & certificates**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_advanced_settings                ✅             ✅             ✅                    ✅
-   courses.manage_advanced_settings              ✅             ✅             ❌                    ❌
-   courses.view_certificates                     ✅             ✅             ✅                    ✅
-   courses.manage_certificates                   ✅             ✅             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_advanced_settings                          ✅             ✅             ✅                    ✅
+   courses.manage_advanced_settings                        ✅             ✅             ❌                    ❌
+   courses.view_certificates                               ✅             ✅             ✅                    ✅
+   courses.manage_certificates                             ✅             ✅             ❌                    ❌
    **Pages & resources**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_pages_and_resources              ✅             ✅             ✅                    ✅
-   courses.manage_pages_and_resources            ✅             ✅             ✅                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_pages_and_resources                        ✅             ✅             ✅                    ✅
+   courses.manage_pages_and_resources                      ✅             ✅             ✅                    ❌
    **Course updates & handouts**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_course_updates                   ✅             ✅             ✅                    ✅
-   courses.manage_course_updates                 ✅             ✅             ✅                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_course_updates                             ✅             ✅             ✅                    ✅
+   courses.manage_course_updates                           ✅             ✅             ✅                    ❌
    **Files**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_files                            ✅             ✅             ✅                    ✅
-   courses.create_files                          ✅             ✅             ✅                    ❌
-   courses.edit_files                            ✅             ✅             ✅                    ❌
-   courses.delete_files                          ✅             ✅             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_files                                      ✅             ✅             ✅                    ✅
+   courses.create_files                                    ✅             ✅             ✅                    ❌
+   courses.edit_files                                      ✅             ✅             ✅                    ❌
+   courses.delete_files                                    ✅             ✅             ❌                    ❌
    **Library updates**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_library_updates                  ✅             ✅             ✅                    ✅
-   courses.manage_library_updates                ✅             ✅             ✅                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_library_updates                            ✅             ✅             ✅                    ✅
+   courses.manage_library_updates                          ✅             ✅             ✅                    ❌
    **Tags**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.manage_tags                           ✅             ✅             ✅                    ❌
-   courses.export_tags                           ✅             ✅             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.manage_tags                                     ✅             ✅             ✅                    ❌
+   courses.export_tags                                     ✅             ✅             ❌                    ❌
    **Course import & export**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.import_course                         ✅             ✅             ❌                    ❌
-   courses.export_course                         ✅             ✅             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.import_course                                   ✅             ✅             ❌                    ❌
+   courses.export_course                                   ✅             ✅             ❌                    ❌
    **Enrollments**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_enrollments                      ✅             ✅             ❌                    ❌
-   courses.enroll_learners                       ✅             ✅             ❌                    ❌
-   courses.unenroll_learners                     ✅             ✅             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_enrollments                                ✅             ✅             ❌                    ❌
+   courses.enroll_learners                                 ✅             ✅             ❌                    ❌
+   courses.unenroll_learners                               ✅             ✅             ❌                    ❌
    **Cohorts & content groups**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_cohorts                          ✅             ✅             ❌                    ❌
-   courses.manage_cohorts                        ✅             ✅             ❌                    ❌
-   courses.view_group_configurations             ✅             ✅             ✅                    ✅
-   courses.manage_group_configurations           ✅             ✅             ✅                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_cohorts                                    ✅             ✅             ❌                    ❌
+   courses.manage_cohorts                                  ✅             ✅             ❌                    ❌
+   courses.view_group_configurations                       ✅             ✅             ✅                    ✅
+   courses.manage_group_configurations                     ✅             ✅             ✅                    ❌
    **Grading settings**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_grading_settings                 ✅             ✅             ✅                    ✅
-   courses.edit_grading_settings                 ✅             ✅             ✅                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_grading_settings                           ✅             ✅             ✅                    ✅
+   courses.edit_grading_settings                           ✅             ✅             ✅                    ❌
    **Learner grading**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_gradebook                        ✅             ✅             ❌                    ❌
-   courses.manage_learner_grading                ✅             ✅             ❌                    ❌
-   courses.manage_bulk_learner_grading           ✅             ❌             ❌                    ❌
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_gradebook                                  ✅             ✅             ❌                    ❌
+   courses.manage_learner_grading                          ✅             ✅             ❌                    ❌
+   courses.manage_bulk_learner_grading                     ✅             ❌             ❌                    ❌
    **Learner extensions**
-   --------------------------------------------- -------------- -------------- --------------------- --------------
-   courses.view_learner_extensions               ✅             ✅             ❌                    ❌
-   courses.manage_learner_extensions             ✅             ✅             ❌                    ❌
-   ============================================= ============== ============== ===================== ==============
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_learner_extensions                         ✅             ✅             ❌                    ❌
+   courses.manage_learner_extensions                       ✅             ✅             ❌                    ❌
+   **Learner certificates**
+   ------------------------------------------------------- -------------- -------------- --------------------- --------------
+   courses.view_learner_certificates                       ✅             ✅             ❌                    ❌
+   courses.view_certificate_generation_history             ✅             ✅             ❌                    ❌
+   courses.manage_learner_certificates                     ✅             ❌             ❌                    ❌
+   courses.manage_student_generated_certificate_settings   ✅             ❌             ❌                    ❌
+   ======================================================= ============== ============== ===================== ==============
 
 This matrix shows which permissions each course role grants across Studio, the Instructor Dashboard, and the Roles and Permissions console. Some roles may also grant permissions managed elsewhere.
 

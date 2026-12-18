@@ -29,6 +29,18 @@ Changed
 Added
 =====
 
+* Added the Instructor Dashboard learner certificate permissions from issue #691, defined by the new
+  ``learner_certificates`` applet:
+
+  * ``courses.view_learner_certificates`` and ``courses.view_certificate_generation_history``,
+    granted to Course Admin, Course Staff and Course Data Researcher. Both depend on
+    ``courses.view_course_info``.
+  * ``courses.manage_learner_certificates`` and
+    ``courses.manage_student_generated_certificate_settings``, granted to Course Admin only. Both
+    depend on the two view permissions.
+
+  Course Data Researcher also gets ``courses.view_course_info``, which the view permissions depend
+  on.
 * Added the storage for custom roles in the role definition table (ADR 0035), in migration
   ``0014_add_custom_role_fields``: a ``definition_kind`` (``static`` or ``user_defined``) and a
   ``removed_at`` time. Existing roles stay ``static``. The role catalog now returns the stored
