@@ -726,9 +726,10 @@ class TestCustomRoles:
         enforcer = self._seeded_enforcer(custom_permissions=("courses.view_course", "courses.manage_tags"))
         _add_custom_role(enforcer, role_id="custom_tagger", permissions=("courses.manage_tags",))
 
-        with django_capture_on_commit_callbacks(execute=True):
+        with django_capture_on_commit_callbacks(execute=True) as callbacks:
             _apply(enforcer, _without_permission("manage_tags"), drop_custom_role_permissions=True)
 
+        assert len(callbacks) == 2  # one event per affected role
         records = list(RoleDefinitionAudit.objects.order_by("role"))
         assert [record.role for record in records] == ["role^custom_designer", "role^custom_tagger"]
         for record in records:

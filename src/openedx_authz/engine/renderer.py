@@ -45,7 +45,6 @@ so enforcer initialization still happens after Django settings are configured.
 from __future__ import annotations
 
 import logging
-import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -54,17 +53,15 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.db.models.functions import Now
 from openedx_events.authz.data import RoleAssignmentData as RoleAssignmentEventData
-from openedx_events.authz.data import RoleDefinitionChangeData as RoleDefinitionChangeEventData
-from openedx_events.authz.signals import ROLE_ASSIGNMENT_DELETED, ROLE_DEFINITION_UPDATED
+from openedx_events.authz.signals import ROLE_ASSIGNMENT_DELETED
 
-from openedx_authz.data import AUTHZ_POLICY_ATTRIBUTES_SEPARATOR as SEP
-from openedx_authz.data import ROLE_NAMESPACE
 from openedx_authz.engine.enforcer import AuthzEnforcer
 from openedx_authz.engine.policy import ActionGroupingRow, PolicyRow, PolicyStore, serialized_policy_update
 from openedx_authz.engine.schema.exceptions import SchemaApplyError
 from openedx_authz.engine.schema.types import CompiledSchema, RoleDefinition
 from openedx_authz.models import schema as schema_models
 from openedx_authz.models.core import RoleAssignmentAudit
+from openedx_authz.role_events import RoleChange
 
 logger = logging.getLogger(__name__)
 
@@ -543,38 +540,13 @@ class SchemaApplier:
             )
         schema_models.AuthzRolePermission.objects.filter(pk__in=[grant.pk for grant in grants]).delete()
         schema_models.AuthzRoleDefinition.objects.filter(pk__in=affected_role_pks).update(updated_at=Now())
-        events = self._dropped_grant_events(grants)
-        # Sent only if the apply commits, like the assignment removals above.
-        transaction.on_commit(lambda: self._emit_role_definition_updated(events))
-
-    @staticmethod
-    def _dropped_grant_events(grants: list) -> list[RoleDefinitionChangeEventData]:
-        """Build one ``ROLE_DEFINITION_UPDATED`` payload per custom role that lost grants (ADR 0037).
-
-        Each role gets its own ``change_id``, and its changes list the permissions it no longer
-        grants. A deployment has no user, so the actor is normally ``None``.
-        """
-        dropped: dict[str, set[str]] = defaultdict(set)
+        # One change per role, each sent only if the apply commits, like the assignment removals
+        # above. A deployment has no user, so the actor is normally None.
+        dropped: dict[schema_models.AuthzRoleDefinition, set[str]] = defaultdict(set)
         for grant in grants:
-            dropped[grant.role.role_id].add(grant.permission.identifier)
-        actor_id = getattr(get_current_user(), "id", None)
-        return [
-            RoleDefinitionChangeEventData(
-                change_id=str(uuid.uuid4()),
-                role=f"{ROLE_NAMESPACE}{SEP}{role_id}",
-                permissions_removed=sorted(permissions),
-                actor_id=actor_id,
-            )
-            for role_id, permissions in sorted(dropped.items())
-        ]
-
-    @staticmethod
-    def _emit_role_definition_updated(events: list[RoleDefinitionChangeEventData]) -> None:
-        """Emit ``ROLE_DEFINITION_UPDATED`` for each custom role whose grants were dropped."""
-        # .. event_implemented_name: ROLE_DEFINITION_UPDATED
-        # .. event_type: org.openedx.authz.role_definition.updated
-        for event in events:
-            ROLE_DEFINITION_UPDATED.send_event(role_definition=event)
+            dropped[grant.role].add(grant.permission.identifier)
+        for role, permissions in sorted(dropped.items(), key=lambda item: item[0].role_id):
+            RoleChange().send_updated(role, permissions_removed=sorted(permissions))
 
     @staticmethod
     def _row_sort_key(row: PolicyRow) -> tuple[str, str, str, str]:
