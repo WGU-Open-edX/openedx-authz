@@ -36,7 +36,49 @@ INSTRUCTOR_DASHBOARD_G2_ROWS = {
     ("courses.view_gradebook", "courses.view_course_info"),
 }
 
-BUILT_IN_G2_ROWS = LEGACY_LIBRARY_G2_ROWS | INSTRUCTOR_DASHBOARD_G2_ROWS
+# The remaining dependencies between course permissions, in Studio, the Instructor Dashboard,
+# and the admin console.
+COURSE_G2_ROWS = {
+    ("courses.edit_course_content", "courses.view_course"),
+    ("courses.publish_course_content", "courses.edit_course_content"),
+    ("courses.view_checklists", "courses.view_course"),
+    ("courses.view_library_updates", "courses.view_course"),
+    ("courses.manage_library_updates", "courses.view_library_updates"),
+    ("courses.manage_library_updates", "courses.edit_course_content"),
+    ("courses.view_course_updates", "courses.view_course"),
+    ("courses.manage_course_updates", "courses.view_course_updates"),
+    ("courses.view_pages_and_resources", "courses.view_course"),
+    ("courses.manage_pages_and_resources", "courses.view_pages_and_resources"),
+    ("courses.view_files", "courses.view_course"),
+    ("courses.create_files", "courses.view_files"),
+    ("courses.edit_files", "courses.view_files"),
+    ("courses.delete_files", "courses.edit_files"),
+    ("courses.view_schedule_and_details", "courses.view_course"),
+    ("courses.edit_schedule", "courses.view_schedule_and_details"),
+    ("courses.edit_details", "courses.view_schedule_and_details"),
+    ("courses.edit_grading_settings", "courses.view_grading_settings"),
+    ("courses.edit_grading_settings", "courses.view_course"),
+    ("courses.manage_course_team", "courses.view_course_team"),
+    ("courses.manage_course_team", "courses.view_course"),
+    ("courses.view_group_configurations", "courses.view_course"),
+    ("courses.manage_group_configurations", "courses.view_group_configurations"),
+    ("courses.manage_tags", "courses.edit_course_content"),
+    ("courses.export_tags", "courses.view_course"),
+    ("courses.view_advanced_settings", "courses.view_course"),
+    ("courses.manage_advanced_settings", "courses.view_advanced_settings"),
+    ("courses.view_certificates", "courses.view_course"),
+    ("courses.manage_certificates", "courses.view_certificates"),
+    ("courses.import_course", "courses.edit_course_content"),
+    ("courses.export_course", "courses.view_course"),
+    ("courses.view_enrollments", "courses.view_course_info"),
+    ("courses.view_learner_course_status", "courses.view_course_info"),
+    ("courses.view_learner_extensions", "courses.view_course_info"),
+    ("courses.view_cohorts", "courses.view_course_info"),
+    ("courses.manage_learner_extensions", "courses.view_learner_extensions"),
+    ("courses.manage_cohorts", "courses.view_cohorts"),
+}
+
+BUILT_IN_G2_ROWS = LEGACY_LIBRARY_G2_ROWS | INSTRUCTOR_DASHBOARD_G2_ROWS | COURSE_G2_ROWS
 
 # One concrete scope per scope type, for assigning roles in the enforcement check.
 SCOPES = {
@@ -63,7 +105,7 @@ class TestBuiltInDependencyRows(AuthzEnforcerTestMixin, TestCase):
     """Applying the built-in schema stores its dependencies as ``g2`` rows."""
 
     def test_fresh_install_gets_the_built_in_g2_rows(self):
-        """A new database gets the library rows ``authz.policy`` declared and the Instructor Dashboard rows."""
+        """A new database gets the library rows ``authz.policy`` declared and the course rows."""
         SchemaPipeline().apply()
 
         assert stored_g2_rows() == BUILT_IN_G2_ROWS
@@ -75,7 +117,7 @@ class TestBuiltInDependencyRows(AuthzEnforcerTestMixin, TestCase):
 
         result = SchemaPipeline().apply()
 
-        assert result.added_action_rows == len(INSTRUCTOR_DASHBOARD_G2_ROWS)
+        assert result.added_action_rows == len(INSTRUCTOR_DASHBOARD_G2_ROWS | COURSE_G2_ROWS)
         assert result.removed_action_rows == 0
         assert CasbinRule.objects.filter(ptype="g2").count() == len(BUILT_IN_G2_ROWS)
         assert AuthzPermissionDependency.objects.count() == len(BUILT_IN_G2_ROWS)
@@ -142,7 +184,7 @@ class TestEnforcementMatchesRolePermissions(AuthzEnforcerTestMixin, TestCase):
         assert not enforcer.enforce(user, make_action_key("content_libraries.view_library_team"), scope)
 
     def test_bulk_grading_includes_its_direct_and_indirect_dependencies(self):
-        """A role with only the bulk grading permission can also grade one learner and view their status."""
+        """A role with only bulk grading can also grade one learner, view their status, and view course info."""
         enforcer = AuthzEnforcer.get_enforcer()
         user, role = make_user_key("bulk_grader"), make_role_key("bulk_grader_role")
         scope = SCOPES["course-v1"]
@@ -151,6 +193,34 @@ class TestEnforcementMatchesRolePermissions(AuthzEnforcerTestMixin, TestCase):
 
         assert enforcer.enforce(user, make_action_key("courses.manage_learner_grading"), scope)
         assert enforcer.enforce(user, make_action_key("courses.view_learner_course_status"), scope)
+        assert enforcer.enforce(user, make_action_key("courses.view_course_info"), scope)
+        assert not enforcer.enforce(user, make_action_key("courses.view_gradebook"), scope)
+
+    def test_studio_permission_includes_its_direct_and_indirect_dependencies(self):
+        """A role with only the delete files permission can also edit and view files and view the course."""
+        enforcer = AuthzEnforcer.get_enforcer()
+        user, role = make_user_key("file_deleter"), make_role_key("file_deleter_role")
+        scope = SCOPES["course-v1"]
+        enforcer.add_policy(role, make_action_key("courses.delete_files"), "course-v1^*", "allow")
+        enforcer.add_grouping_policy(user, role, scope)
+
+        assert enforcer.enforce(user, make_action_key("courses.edit_files"), scope)
+        assert enforcer.enforce(user, make_action_key("courses.view_files"), scope)
+        assert enforcer.enforce(user, make_action_key("courses.view_course"), scope)
+        assert not enforcer.enforce(user, make_action_key("courses.create_files"), scope)
+        assert not enforcer.enforce(user, make_action_key("courses.view_course_info"), scope)
+
+    def test_enrolling_learners_does_not_grant_the_roster(self):
+        """A role with only the enroll and unenroll permissions cannot view enrollments or course info."""
+        enforcer = AuthzEnforcer.get_enforcer()
+        user, role = make_user_key("enroller"), make_role_key("enroller_role")
+        scope = SCOPES["course-v1"]
+        for permission_id in ("courses.enroll_learners", "courses.unenroll_learners"):
+            enforcer.add_policy(role, make_action_key(permission_id), "course-v1^*", "allow")
+        enforcer.add_grouping_policy(user, role, scope)
+
+        assert enforcer.enforce(user, make_action_key("courses.enroll_learners"), scope)
+        assert not enforcer.enforce(user, make_action_key("courses.view_enrollments"), scope)
         assert not enforcer.enforce(user, make_action_key("courses.view_course_info"), scope)
 
     def test_only_course_admin_can_grade_all_learners(self):

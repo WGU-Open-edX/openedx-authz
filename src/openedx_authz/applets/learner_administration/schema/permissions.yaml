@@ -30,6 +30,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course_info
   - namespace: courses
     name: view_learner_extensions
     display_name: View learner extensions
@@ -38,6 +40,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course_info
   - namespace: courses
     name: manage_learner_extensions
     display_name: Manage learner extensions
@@ -48,6 +52,7 @@ permissions:
     icon: settings
     depends_on:
       - courses.view_learner_course_status
+      - courses.view_learner_extensions
   - namespace: courses
     name: view_cohorts
     display_name: View cohorts
@@ -56,6 +61,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course_info
   - namespace: courses
     name: manage_cohorts
     display_name: Manage cohorts
@@ -64,3 +71,5 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.view_cohorts

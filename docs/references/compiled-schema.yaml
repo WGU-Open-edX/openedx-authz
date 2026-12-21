@@ -431,7 +431,8 @@ permissions:
     - course-v1
     icon: add
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_files
   courses.delete_files:
     applet: course_authoring
     namespace: courses
@@ -443,7 +444,8 @@ permissions:
     - course-v1
     icon: delete
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.edit_files
   courses.edit_course_content:
     applet: course_authoring
     namespace: courses
@@ -455,7 +457,8 @@ permissions:
     - course-v1
     icon: edit_outline
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.edit_details:
     applet: course_authoring
     namespace: courses
@@ -467,7 +470,8 @@ permissions:
     - course-v1
     icon: edit_outline
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_schedule_and_details
   courses.edit_files:
     applet: course_authoring
     namespace: courses
@@ -479,7 +483,8 @@ permissions:
     - course-v1
     icon: edit_outline
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_files
   courses.edit_grading_settings:
     applet: course_authoring
     namespace: courses
@@ -491,7 +496,9 @@ permissions:
     - course-v1
     icon: edit_outline
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
+    - courses.view_grading_settings
   courses.edit_schedule:
     applet: course_authoring
     namespace: courses
@@ -503,7 +510,8 @@ permissions:
     - course-v1
     icon: edit_outline
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_schedule_and_details
   courses.enroll_learners:
     applet: enrollments
     namespace: courses
@@ -527,7 +535,8 @@ permissions:
     - course-v1
     icon: arrow_upward
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.export_tags:
     applet: course_authoring
     namespace: courses
@@ -539,7 +548,8 @@ permissions:
     - course-v1
     icon: arrow_upward
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.import_course:
     applet: course_authoring
     namespace: courses
@@ -551,7 +561,8 @@ permissions:
     - course-v1
     icon: arrow_downward
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.edit_course_content
   courses.legacy_beta_tester_permissions:
     applet: course_team_roles
     namespace: courses
@@ -623,7 +634,8 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_advanced_settings
   courses.manage_bulk_learner_grading:
     applet: learner_grading
     namespace: courses
@@ -648,7 +660,8 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_certificates
   courses.manage_cohorts:
     applet: learner_administration
     namespace: courses
@@ -660,7 +673,8 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_cohorts
   courses.manage_course_team:
     applet: course_authoring
     namespace: courses
@@ -672,7 +686,9 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
+    - courses.view_course_team
   courses.manage_course_updates:
     applet: course_authoring
     namespace: courses
@@ -684,7 +700,8 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course_updates
   courses.manage_group_configurations:
     applet: course_authoring
     namespace: courses
@@ -696,7 +713,8 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_group_configurations
   courses.manage_learner_extensions:
     applet: learner_administration
     namespace: courses
@@ -710,6 +728,7 @@ permissions:
     hidden: false
     depends_on:
     - courses.view_learner_course_status
+    - courses.view_learner_extensions
   courses.manage_learner_grading:
     applet: learner_grading
     namespace: courses
@@ -734,7 +753,9 @@ permissions:
     - course-v1
     icon: checklist
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.edit_course_content
+    - courses.view_library_updates
   courses.manage_pages_and_resources:
     applet: course_authoring
     namespace: courses
@@ -746,7 +767,8 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_pages_and_resources
   courses.manage_tags:
     applet: course_authoring
     namespace: courses
@@ -758,7 +780,8 @@ permissions:
     - course-v1
     icon: settings
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.edit_course_content
   courses.manage_taxonomies:
     applet: course_authoring
     namespace: courses
@@ -782,7 +805,8 @@ permissions:
     - course-v1
     icon: download_done
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.edit_course_content
   courses.unenroll_learners:
     applet: enrollments
     namespace: courses
@@ -806,7 +830,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_certificates:
     applet: course_authoring
     namespace: courses
@@ -818,7 +843,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_checklists:
     applet: course_authoring
     namespace: courses
@@ -830,7 +856,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_cohorts:
     applet: learner_administration
     namespace: courses
@@ -842,7 +869,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course_info
   courses.view_course:
     applet: course_authoring
     namespace: courses
@@ -890,7 +918,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_enrollments:
     applet: enrollments
     namespace: courses
@@ -902,7 +931,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course_info
   courses.view_files:
     applet: course_authoring
     namespace: courses
@@ -914,7 +944,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_gradebook:
     applet: learner_grading
     namespace: courses
@@ -951,7 +982,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_learner_course_status:
     applet: learner_administration
     namespace: courses
@@ -963,7 +995,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course_info
   courses.view_learner_extensions:
     applet: learner_administration
     namespace: courses
@@ -975,7 +1008,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course_info
   courses.view_library_updates:
     applet: course_authoring
     namespace: courses
@@ -987,7 +1021,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_pages_and_resources:
     applet: course_authoring
     namespace: courses
@@ -999,7 +1034,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
   courses.view_schedule_and_details:
     applet: course_authoring
     namespace: courses
@@ -1011,7 +1047,8 @@ permissions:
     - course-v1
     icon: visibility
     hidden: false
-    depends_on: []
+    depends_on:
+    - courses.view_course
 categories:
   course_access_content:
     applet: course_authoring

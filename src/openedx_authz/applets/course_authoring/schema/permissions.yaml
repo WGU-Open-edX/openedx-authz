@@ -1,4 +1,4 @@
-schema_version: "1.0"
+schema_version: "1.1"
 priority: 100
 
 # Course permission and category definitions for the
@@ -69,6 +69,8 @@ permissions:
     scopes:
       - course-v1
     icon: edit_outline
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: publish_course_content
     display_name: Publish course content
@@ -77,6 +79,8 @@ permissions:
     scopes:
       - course-v1
     icon: download_done
+    depends_on:
+      - courses.edit_course_content
   - namespace: courses
     name: view_library_updates
     display_name: View library updates
@@ -85,6 +89,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: manage_library_updates
     display_name: Manage library updates
@@ -93,6 +99,9 @@ permissions:
     scopes:
       - course-v1
     icon: checklist
+    depends_on:
+      - courses.view_library_updates
+      - courses.edit_course_content
   - namespace: courses
     name: view_course_updates
     display_name: View course updates
@@ -101,6 +110,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: manage_course_updates
     display_name: Manage course updates
@@ -109,6 +120,8 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.view_course_updates
   - namespace: courses
     name: view_pages_and_resources
     display_name: View pages & resources
@@ -117,6 +130,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: manage_pages_and_resources
     display_name: Manage pages & resources
@@ -125,6 +140,8 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.view_pages_and_resources
   - namespace: courses
     name: view_files
     display_name: View files
@@ -133,6 +150,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: create_files
     display_name: Create files
@@ -141,6 +160,8 @@ permissions:
     scopes:
       - course-v1
     icon: add
+    depends_on:
+      - courses.view_files
   - namespace: courses
     name: edit_files
     display_name: Edit files
@@ -149,6 +170,8 @@ permissions:
     scopes:
       - course-v1
     icon: edit_outline
+    depends_on:
+      - courses.view_files
   - namespace: courses
     name: delete_files
     display_name: Delete files
@@ -157,6 +180,8 @@ permissions:
     scopes:
       - course-v1
     icon: delete
+    depends_on:
+      - courses.edit_files
   - namespace: courses
     name: view_schedule_and_details
     display_name: View schedule & details
@@ -165,6 +190,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: edit_schedule
     display_name: Edit schedule
@@ -173,6 +200,8 @@ permissions:
     scopes:
       - course-v1
     icon: edit_outline
+    depends_on:
+      - courses.view_schedule_and_details
   - namespace: courses
     name: edit_details
     display_name: Edit course details
@@ -181,6 +210,8 @@ permissions:
     scopes:
       - course-v1
     icon: edit_outline
+    depends_on:
+      - courses.view_schedule_and_details
   - namespace: courses
     name: view_grading_settings
     display_name: View grading settings
@@ -197,6 +228,9 @@ permissions:
     scopes:
       - course-v1
     icon: edit_outline
+    depends_on:
+      - courses.view_grading_settings
+      - courses.view_course
   - namespace: courses
     name: view_course_team
     display_name: View course team
@@ -213,6 +247,9 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.view_course_team
+      - courses.view_course
   - namespace: courses
     name: view_group_configurations
     display_name: View group configurations
@@ -221,6 +258,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: manage_group_configurations
     display_name: Manage group configurations
@@ -229,6 +268,8 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.view_group_configurations
   - namespace: courses
     name: manage_tags
     display_name: Manage tags
@@ -237,6 +278,8 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.edit_course_content
   - namespace: courses
     name: view_advanced_settings
     display_name: View advanced settings
@@ -245,6 +288,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: manage_advanced_settings
     display_name: Manage advanced settings
@@ -253,6 +298,8 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.view_advanced_settings
   - namespace: courses
     name: view_certificates
     display_name: View certificates
@@ -261,6 +308,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: manage_certificates
     display_name: Manage certificates
@@ -269,6 +318,8 @@ permissions:
     scopes:
       - course-v1
     icon: settings
+    depends_on:
+      - courses.view_certificates
   - namespace: courses
     name: import_course
     display_name: Import course
@@ -277,6 +328,8 @@ permissions:
     scopes:
       - course-v1
     icon: arrow_downward
+    depends_on:
+      - courses.edit_course_content
   - namespace: courses
     name: export_course
     display_name: Export course
@@ -285,6 +338,8 @@ permissions:
     scopes:
       - course-v1
     icon: arrow_upward
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: export_tags
     display_name: Export tags
@@ -293,6 +348,8 @@ permissions:
     scopes:
       - course-v1
     icon: arrow_upward
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: view_checklists
     display_name: View checklists
@@ -301,6 +358,8 @@ permissions:
     scopes:
       - course-v1
     icon: visibility
+    depends_on:
+      - courses.view_course
   - namespace: courses
     name: manage_taxonomies
     display_name: Manage taxonomies

@@ -25,6 +25,30 @@ Changed
   the new identifiers, so clients must map them to their own icons. The built-in schema files use
   the new identifiers, and the copied Paragon list, its generator script and the
   ``paragon_icons`` and ``paragon_icons_check`` make targets are removed.
+* **Breaking change:** the course permissions now declare their remaining dependencies
+  (ADR 0034). Edit, manage, create and delete permissions depend on the view permission in their
+  area, Studio view permissions depend on ``courses.view_course``, and Instructor Dashboard view
+  permissions depend on ``courses.view_course_info``. ``courses.publish_course_content``,
+  ``courses.manage_library_updates``, ``courses.manage_tags`` and ``courses.import_course`` also
+  depend on ``courses.edit_course_content``, and ``courses.edit_grading_settings`` and
+  ``courses.manage_course_team`` also depend on ``courses.view_course``.
+  ``courses.view_grading_settings``, ``courses.view_course_team``, ``courses.enroll_learners`` and
+  ``courses.unenroll_learners`` declare no dependencies. ``docs/references/compiled-schema.yaml``
+  lists every dependency. The built-in roles already grant every dependency, so their access is
+  unchanged.
+
+  To migrate:
+
+  * A role in a schema file outside this package that grants one of these permissions without its
+    direct and indirect dependencies now fails validation in ``load_authz_schema``, even if the file
+    declares ``schema_version: "1.0"``. Add the missing dependencies to the role's ``permissions``
+    or ``add_permissions``. A file that redefines one of these permissions must declare the same
+    ``depends_on`` in a ``1.1`` file.
+  * An existing custom role that grants one of these permissions without a dependency gets the
+    dependency through the new ``g2`` rows after ``load_authz_schema`` runs. Editing that role then
+    requires adding the missing dependency.
+  * Through ``courses.view_learner_course_status``, the learner grading and learner extension
+    permissions now grant ``courses.view_course_info``.
 
 Added
 =====
