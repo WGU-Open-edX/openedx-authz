@@ -11,10 +11,11 @@ from unittest import mock
 from uuid import uuid4
 
 from casbin import SyncedEnforcer
+from casbin_adapter.models import CasbinRule
 from ddt import data as ddt_data
 from ddt import ddt
 from django.conf import settings
-from django.db import connections
+from django.db import OperationalError, ProgrammingError, connections
 from django.test import TestCase, TransactionTestCase, override_settings
 
 from openedx_authz.engine.enforcer import AuthzEnforcer
@@ -631,6 +632,33 @@ class TestEnforcerPolicyCacheBehavior(TransactionTestCase):
         new_cache_value = PolicyCacheControl.get_version()
         self.assertIsNotNone(new_cache_value)
         self.assertNotEqual(new_cache_value, old_cache_value)
+
+
+@ddt
+class TestPolicyReloadError(AuthzEnforcerTestMixin, TestCase):
+    """Test that a failed reload keeps the loaded policy."""
+
+    @ddt_data(OperationalError, ProgrammingError)
+    @override_settings(CASBIN_AUTO_LOAD_POLICY_INTERVAL=0)
+    def test_db_error_keeps_policy_and_retries(self, error_class):
+        """A database error during reload propagates, keeps the policy, and the next call reloads."""
+        user = make_user_key("fake_user")
+        action = make_action_key("fake_action")
+        scope = make_scope_key("lib", "lib:FakeOrg:FAKELIB")
+        enforcer = AuthzEnforcer.get_enforcer()
+        enforcer.add_policy(make_role_key("fake_role"), action, make_scope_key("lib", "*"), "allow")
+        enforcer.add_role_for_user_in_domain(user, make_role_key("fake_role"), scope)
+        version = AuthzEnforcer._last_policy_loaded_version  # pylint: disable=protected-access
+        AuthzEnforcer.invalidate_policy_cache()
+
+        with mock.patch.object(CasbinRule.objects, "using", side_effect=error_class):
+            with self.assertRaises(error_class):
+                AuthzEnforcer.get_enforcer()
+
+        self.assertTrue(enforcer.enforce(user, action, scope))
+        self.assertEqual(AuthzEnforcer._last_policy_loaded_version, version)  # pylint: disable=protected-access
+        self.assertTrue(AuthzEnforcer.get_enforcer().enforce(user, action, scope))
+        self.assertEqual(AuthzEnforcer._last_policy_loaded_version, PolicyCacheControl.get_version())  # pylint: disable=protected-access
 
 
 class TestEnforcerConcurrentInitialization(AuthzEnforcerTestMixin, TransactionTestCase):

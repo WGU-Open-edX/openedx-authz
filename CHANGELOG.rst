@@ -221,6 +221,8 @@ Removed
 Fixed
 =====
 
+* ``AuthzEnforcer`` keeps its loaded policy when a database error interrupts a reload, and retries
+  on the next check. Before, the process kept an empty policy and denied every check.
 * The schema compiler no longer resolves conflicting base definitions by ``priority``. Two files
   that declare the same permission category, permission, or role with differing content are now a
   conflict regardless of priority, matching schema validation; only ``role_extensions`` are resolved

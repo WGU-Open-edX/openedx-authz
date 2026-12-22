@@ -78,6 +78,15 @@ class ExtendedAdapter(Adapter, FilteredAdapter):
         """
         return True
 
+    def load_policy(self, model: Model) -> None:
+        """Load all policy rules, letting database errors propagate so the enforcer keeps its policy.
+
+        The base ``Adapter.load_policy`` swallows ``OperationalError`` and ``ProgrammingError``,
+        so a failed load would look like an empty policy. Don't remove this override as redundant.
+        """
+        for line in CasbinRule.objects.using(self.db_alias).all():
+            persist.load_policy_line(str(line), model)
+
     def load_filtered_policy(
         self,
         model: Model,
